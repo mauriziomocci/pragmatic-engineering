@@ -31,7 +31,8 @@
    that finds .pe/worker in its cwd or a folder above it pays two, the root
    and whether git tracks anything under .pe; a lone cd, chdir or pushd of a
    worker, and a git command of a worker with -C, each pays one more, the root
-   of the folder it names, and that cost is not measured.
+   of the folder it names, and a git switch of a worker one more, the list of
+   refs; neither cost is measured in the hook.
    Any other call of these tools looks only for .pe/worker, without git, so a
    setup whose <toplevel> is not one of those folders (core.worktree,
    GIT_WORK_TREE) is never held.
@@ -60,18 +61,28 @@
    the next word as their value (--shallow-file, --namespace), so a reader that
    does not know each one would read another subcommand than git runs, or with
    a variable that env NAME=value sets for it, which points git elsewhere as
-   GIT_DIR does; and the git commands that change what all the worktrees
-   share, in _SHARED_STATE, among them every fetch and pull: a
-   worker never needs one, and even a plain one can prune or overwrite tags and
-   branches through the repository's configuration (fetch.pruneTags,
-   remote.<name>.fetch). The operands are read as getopt
-   reads them: the options end at -- or at the first word that is not one, and
+   GIT_DIR does; and every git command outside the forms of _WORKER_GIT_FORMS,
+   with a reason that lists them. A commit in those forms is a full commit id
+   (OBJECT_ID of lib/pe_git.py), and a new branch is printable ASCII without a
+   space or / and is not four or more hexadecimal digits. git switch is also
+   denied when its branch, folded as a disk that ignores letter case and
+   Unicode normalization folds it (_folded), is the name, or the first folder,
+   of a branch or of a remote, or when a ref bears its commit as a name, both
+   read with one git for-each-ref (_switch_is_ambiguous), and when git gives no
+   list: on such a disk a new Main beside a packed main is what every checkout
+   then reads as main, and git switch looks its start point up as a ref before
+   it reads a commit, while git merge reads the object. The forms hold the
+   words only: what a permitted form, or a way past them, changes in what the
+   worktrees share is seen afterwards by the delivery check of
+   skills/team-lead/shared_state.py, and only for what it compares. The
+   operands are read as getopt reads them: the options end at -- or at the
+   first word that is not one, and
    every word after is an operand. The reader refuses eval, trap, mapfile and
    readarray, which run their words as shell text, and reads the command after
-   env's NAME=value words as any other. Any other
-   command word, and any other git subcommand, gets no decision: the READMEs
-   list under "Known limits" what stays open. lib/pe_guard is imported only for
-   a worker's command, so a broken module fails no other call.
+   env's NAME=value words as any other. Any other command word gets no
+   decision: the READMEs list under "Known limits" what stays open.
+   lib/pe_guard is imported only for a worker's command, so a broken module
+   fails no other call.
 
 The reviewer's checks match closed shapes only: anything a pattern does not
 describe is denied, so a gap in a pattern can only make the reviewer stricter.
@@ -103,6 +114,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
@@ -359,10 +371,14 @@ _WORKER_GIT_PLACE_REASON = (
     "the hook would read another subcommand than git runs, and an option or a variable can point git at another "
     "repository or configuration (--git-dir, -c, GIT_DIR); write the subcommand right after git, or after -C <folder>"
 )
-_WORKER_GIT_SHARED_REASON = (
-    "a worker leaves alone what all the worktrees share: no git stash, git worktree remove or prune, git fetch, git "
-    "pull, git push, git update-ref or git config that writes, and no git branch or git tag that deletes, moves or "
-    "forces one; name the need in the delivery file instead"
+_WORKER_GIT_FORM_REASON = (
+    "a worker runs git only in these forms: git status, rev-parse, add, rm and commit, in any form; git log, diff and "
+    "show without --output; git branch --show-current; git switch -c <branch> <commit>; git merge --no-autostash "
+    "<commit>, with -m <message> after it or not; and git checkout -- <path>...; a <commit> is a full commit id, which "
+    "git rev-parse <name> prints, and for git switch no ref may bear it as its name; a <branch> is a new name in "
+    "printable ASCII without a space or /, not four or more hexadecimal digits, and not the name, or the first folder, "
+    "of a branch or remote in any letter case; resolve a conflict by editing the file, then git add and git commit; "
+    "name any other need in the delivery file"
 )
 _WORKER_GIT_GLOB_REASON = (
     "a worker writes every word of a git command without a glob (*, ?, [), quoted or not, because the shell may "
@@ -415,14 +431,6 @@ def _popd_problem(statement: "ShellStatement", cwd: Any, root: Optional[str]) ->
     return _WORKER_CD_REASON if statement.arguments else None
 
 
-# The options of git branch and git tag that delete, move or force one (branch -C is --copy --force); git takes short
-# ones bundled (-Df) and long ones shortened to a prefix (--del), so a word that could be either counts.
-_BRANCH_WRITES = ("dDfmMC", ("delete", "force", "move"))
-_TAG_WRITES = ("df", ("delete", "force"))
-# The first words of git config that only read; any other form may write the configuration all the worktrees share.
-_CONFIG_READS = frozenset({"--get", "--get-all", "--get-regexp", "--list", "-l", "get", "list"})
-
-
 def _git_subcommand_words(arguments: List[str], cwd: Any, root: Optional[str]) -> Optional[List[str]]:
     """The words of a git command from its subcommand on, or None when an option comes before the subcommand other
     than one -C followed by a folder of the worktree's own repository.
@@ -439,31 +447,83 @@ def _git_subcommand_words(arguments: List[str], cwd: Any, root: Optional[str]) -
     return None if arguments and arguments[0].startswith("-") else arguments
 
 
-def _has_option(words: List[str], letters: str, names: Tuple[str, ...]) -> bool:
-    return any(_is_option(word, letters, names) for word in words)
+# A new branch of a worker: printable ASCII without a space, so that its letter case folds the same in every table;
+# no / (a folder under refs/heads/ may hold another branch's name in another letter case, which a disk that ignores case
+# then opens), so the class is ! to . and 0 to ~; and not four or more hexadecimal digits, which git reads as an
+# abbreviated commit. git itself refuses a name with a leading -.
+_NEW_BRANCH = re.compile(r"(?![0-9a-fA-F]{4,}$)[!-.0-~]+")
 
 
-def _is_option(word: str, letters: str, names: Tuple[str, ...]) -> bool:
-    if word.startswith("--"):
-        return len(word) > 2 and any(name.startswith(word[2:]) for name in names)
-    return word.startswith("-") and bool(set(letters) & set(word[1:]))
+def _full_id(word: str) -> bool:
+    """A full commit id in lowercase, as git rev-parse prints it: git merge reads it as the object, while git switch
+    looks it up as a ref first, which _switch_is_ambiguous checks."""
+    from pe_git import OBJECT_ID  # lib is on sys.path once the reader is loaded, see _shell_reader
+    return bool(OBJECT_ID.fullmatch(word))
 
 
-# The git subcommands that change what all the worktrees of a repository share, each with the test of the words after
-# it: one stash stack, one list of worktrees, one set of branches and tags, one configuration; a worker never pushes,
-# never fetches or pulls, which the configuration can turn into pruning or overwriting refs, and never moves a ref by
-# hand.
-_SHARED_STATE: Dict[str, Callable[[List[str]], bool]] = {
-    "stash": lambda words: True,
-    "worktree": lambda words: words[:1] in (["remove"], ["prune"]),
-    "branch": lambda words: _has_option(words, *_BRANCH_WRITES),
-    "tag": lambda words: _has_option(words, *_TAG_WRITES),
-    "fetch": lambda words: True,
-    "pull": lambda words: True,
-    "push": lambda words: True,
-    "update-ref": lambda words: True,
-    "config": lambda words: not (words and words[0] in _CONFIG_READS),
+def _any_words(words: List[str], root: Optional[str]) -> bool:
+    """status, rev-parse, add, rm and commit write, whatever their words, only the worktree, its index, its current
+    branch and the object store that all worktrees share; what they start, such as git hooks and git maintenance run
+    --auto, is a known limit in the READMEs."""
+    return True
+
+
+def _writes_no_file(words: List[str], root: Optional[str]) -> bool:
+    """git log, diff and show write a file with --output; git 2.54 takes no abbreviation of it."""
+    return not any(word == "--output" or word.startswith("--output=") for word in words)
+
+
+def _switch_form(words: List[str], root: Optional[str]) -> bool:
+    """git switch -c <new branch> <full commit id>, when no ref could be written or read in place of those it names."""
+    return (
+        len(words) == 3 and words[0] == "-c" and bool(_NEW_BRANCH.fullmatch(words[1])) and _full_id(words[2])
+        and not _switch_is_ambiguous(words[1], words[2], root)
+    )
+
+
+# The git subcommands a worker runs, each with the test of the words after it and of the worktree's root; any other is
+# denied.
+_WORKER_GIT_FORMS: Dict[str, Callable[[List[str], Optional[str]], bool]] = {
+    "status": _any_words,
+    "rev-parse": _any_words,
+    "add": _any_words,
+    "rm": _any_words,
+    "commit": _any_words,
+    "log": _writes_no_file,
+    "diff": _writes_no_file,
+    "show": _writes_no_file,
+    "branch": lambda words, root: words == ["--show-current"],
+    "switch": _switch_form,
+    "merge": lambda words, root: len(words) in (2, 4) and words[0] == "--no-autostash" and _full_id(words[1])
+    and words[2:3] in ([], ["-m"]),
+    "checkout": lambda words, root: len(words) >= 2 and words[0] == "--",
 }
+
+
+def _folded(text: str) -> str:
+    """Text as a disk that ignores letter case and Unicode normalization compares it: the canonical caseless match of
+    the Unicode standard, NFD of the casefold of NFD."""
+    return unicodedata.normalize("NFD", unicodedata.normalize("NFD", text).casefold())
+
+
+def _switch_is_ambiguous(branch: str, commit: str, root: Optional[str]) -> bool:
+    """Whether git switch -c <branch> <commit> could write or read another ref than it names, or git cannot say.
+
+    On a disk that ignores letter case and Unicode normalization a new refs/heads/Main is the file that a lookup of a
+    packed main opens, a new a;b the file of a packed a;b with U+037E, and a new refs/heads/Origin answers a lookup of
+    origin before refs/remotes/origin/HEAD, in every worktree. git switch also looks its start point up as a ref before
+    it reads it as a commit, tags included, so a ref named after the commit would be read in its place.
+    """
+    from pe_git import output_lines  # lib is on sys.path once the reader is loaded, see _shell_reader
+    found = _git(root, "for-each-ref", "--format=%(refname)") if root else None
+    if not found or found.returncode != 0:
+        return True
+    refs = [_folded(ref).split("/") for ref in output_lines(found.stdout)]
+    # a new branch has no /, so the first part of a branch or remote is what it may meet: the whole name of main or
+    # origin, and the folder of feature/x, which a new Feature would take on such a disk; with no remote, git lets
+    # refs/remotes itself be a ref, which has no such part
+    taken = {ref[2] for ref in refs if len(ref) > 2 and ref[1] in ("heads", "remotes")}
+    return _folded(branch) in taken or any(commit in ref for ref in refs)
 
 
 def _git_problem(statement: "ShellStatement", cwd: Any, root: Optional[str]) -> Optional[str]:
@@ -474,8 +534,10 @@ def _git_problem(statement: "ShellStatement", cwd: Any, root: Optional[str]) -> 
     # gets past the grammar, so only those that env sets reach this check
     if words is None or statement.variables:
         return _WORKER_GIT_PLACE_REASON
-    shared = _SHARED_STATE.get(words[0]) if words else None
-    return _WORKER_GIT_SHARED_REASON if shared and shared(words[1:]) else None
+    if not words:
+        return None  # a bare git prints its usage and reads nothing
+    allowed = _WORKER_GIT_FORMS.get(words[0])
+    return None if allowed and allowed(words[1:], root) else _WORKER_GIT_FORM_REASON
 
 
 _StatementCheck = Callable[["ShellStatement", Any, Optional[str]], Optional[str]]

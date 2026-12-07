@@ -971,20 +971,6 @@ def test_a_worker_command_that_runs_its_words_as_shell_text_is_denied(worker_wor
     assert reason and UNREADABLE in reason and "as shell text" in reason
 
 
-@pytest.mark.parametrize("command", [
-    "git stash", "git stash push -m x", "git stash list", "git -C . stash pop",
-    "git worktree remove ../other", "git worktree prune",
-    "git branch -D x", "git branch -f integration HEAD", "git branch -d x", "git branch --delete x",
-    "git branch -m new", "git branch --move a b", "git branch -M a b", "git branch --force x HEAD",
-    "git branch -C x integration",  # --copy --force overwrites the branch it copies onto
-    "git branch -Df x",  # short options bundled
-    "git branch --del x",  # a long option shortened, as git accepts
-])
-def test_a_worker_git_command_on_state_shared_by_the_worktrees_is_denied(worker_worktree, command):
-    reason = hook.decide(bash_call(command, worker_worktree))
-    assert reason and "all the worktrees share" in reason
-
-
 UNREADABLE = "cannot read"
 # Texts the shell reads in a way the worker's grammar does not model, most of them hiding a command that leaves the
 # worktree: each is denied, for the reason given. Round 1 and round 2 of the review of block 3 named them.
@@ -1086,7 +1072,7 @@ OUTSIDE_THE_GRAMMAR = [
     ("NOHUP rm -rf ../main", "deletes only"),
     ("UNLINK ../main/x", "deletes only"),
     ("CD ../main", CD_RULE),
-    ("GIT push origin HEAD:main", "all the worktrees share"),
+    ("GIT push origin HEAD:main", "runs git only in these forms"),
     ("SETOPT extendedglob", UNREADABLE),
     # 2>&1 followed by a digit is the duplicate of another descriptor, not 2>&1 and a word
     ("2>&10 rm -rf ../main", UNREADABLE),
@@ -1120,35 +1106,9 @@ def test_a_worker_git_command_with_its_own_configuration_is_denied(worker_worktr
 
 
 @pytest.mark.parametrize("command", [
-    "git tag -d v1", "git tag -f v1", "git tag --delete v1", "git tag -fa v1 -m x",
-    "git fetch . HEAD:integration", "git fetch origin main:main", "git pull . w:integration",
-    "git fetch origin --refmap=a:b", "git fetch --refmap=x:y origin main", "git pull --refmap=x:y origin main",
-    "git fetch https://example.org/repo.git main",  # a URL holds a :
-    "git fetch --prune --prune-tags origin",  # deletes the local tags the remote does not have
-    "git fetch -P origin", "git fetch --tags --force origin", "git fetch -f origin",  # overwrite a local tag
-    "git pull --force origin main", "git fetch --force origin tag v1",
-    "git fetch origin tag v1",  # tag <name> fetches into the local tag of that name, with no :
-    # even a plain fetch prunes or overwrites tags and branches through the configuration (fetch.pruneTags)
-    "git fetch", "git fetch origin", "git fetch origin main", "git pull origin main",
-    "git push", "git push . HEAD:integration", "git push origin w",
-    "git update-ref refs/heads/integration HEAD",
-    "git config core.worktree ../main", "git config --unset user.name", "git config set user.name x",
-])
-def test_a_worker_git_write_that_it_never_needs_is_denied(worker_worktree, command):
-    reason = hook.decide(bash_call(command, worker_worktree))
-    assert reason and "all the worktrees share" in reason
-
-
-def test_a_worker_fetch_reads_in_its_reason_that_a_worker_never_fetches(worker_worktree):
-    reason = hook.decide(bash_call("git fetch origin", worker_worktree))
-    assert reason and "no git stash, git worktree remove or prune, git fetch, git pull, git push" in reason
-
-
-@pytest.mark.parametrize("command", [
     "python3 -m pytest -q 2>&1 | tail -5", "rm -rf build 2>/dev/null", "rm -f build.log >> /tmp/log 2>&1",
-    "env -u HOME rm -rf build", "sudo -u bob ls", "git tag v1", "git tag -l", "git tag -a v1 -m x",
-    "git config --get user.name", "git config --list", "git config get user.name",
-    "git switch -C w-sync HEAD", "git checkout -B w2", "rm -rf 'build dir'", "git commit -F .pe/commit-message.txt",
+    "env -u HOME rm -rf build", "sudo -u bob ls",
+    "rm -rf 'build dir'", "git commit -F .pe/commit-message.txt",
     "[ -d build ] && rm -rf build", "python3 -c \"print('x')\"", "git log --format=%h -3", "grep -rn 'a|b' src",
     "make CC=gcc", "ls -la ~", "git diff HEAD~1 -- docs", "echo ok\n\npython3 -m pytest -q", "cd docs;",
     "builtin cd docs", "exec python3 -m pytest -q", "nohup python3 x.py > out.log 2>&1", "sort < in.txt > out.txt",
@@ -1201,19 +1161,22 @@ def test_a_variable_written_before_the_command_word_is_denied_with_the_form_that
 
 
 @pytest.mark.parametrize("command", [
-    "rm -rf build", "rm -rf .pe/tmp", "git commit -m x", "git merge integration", "git branch", "git worktree list",
+    "rm -rf build", "rm -rf .pe/tmp", "git commit -m x",
     "python3 -m pytest -q",
     "cd %(root)s", "git -C %(root)s status", "git -C docs log",
-    "git -C . switch -c w-sync HEAD", "git -C . status", "git -C docs log --oneline -1", "git status --porcelain", "git",
+    "git -C . status", "git -C docs log --oneline -1", "git status --porcelain", "git",
     "rm -rf build > /dev/null 2>&1", "pushd docs > /dev/null", "find build -name '*.pyc' -delete",
-    "git branch -vv", "git branch --sort=-committerdate", "git branch --merged", "git commit -m 'git stash; rm -rf /'",
+    "git commit -m 'git stash; rm -rf /'",
     "echo rm -rf /x", "ls ../main", "grep -rn cd ../main", "cat ~/x", "",
 ])
 def test_worker_commands_inside_the_worktree_get_no_decision(worker_worktree, command):
     assert hook.decide(bash_call(command % {"root": worker_worktree.as_posix()}, worker_worktree)) is None
 
 
-WORKER_PLACEHOLDERS = {"<integration tip>": "integration", "<branch>": "w", "<tip>": "HEAD"}
+WORKER_PLACEHOLDERS = {
+    "<integration tip>": "a" * 40, "<integration branch>": "integration", "<branch>": "w1", "<tip>": "b" * 40,
+    "<last>": "w1-sync",
+}
 
 
 def test_every_git_command_of_the_worker_definition_passes_the_check(worker_worktree):
@@ -1224,7 +1187,7 @@ def test_every_git_command_of_the_worker_definition_passes_the_check(worker_work
         for placeholder, value in WORKER_PLACEHOLDERS.items():
             command = command.replace(placeholder, value)
         commands.append(command)
-    assert len(commands) >= 4 and "git switch -C w-sync HEAD" in commands
+    assert len(commands) >= 4 and "git switch -c w1-sync " + "b" * 40 in commands
     assert [command for command in commands if hook.decide(bash_call(command, worker_worktree))] == []
 
 
@@ -1274,3 +1237,155 @@ def test_a_worker_command_is_decided_by_the_script_run_as_a_process(worker_workt
     proc = subprocess.run([sys.executable, str(SCRIPT)], cwd=str(tmp_path), input=payload, capture_output=True,
                           env=env, timeout=120)
     assert proc.returncode == 2 and b"deletes only" in proc.stderr
+
+
+@pytest.mark.parametrize("form", ["git merge --no-autostash %s", "git switch -c w7 %s"])
+def test_a_permitted_git_form_is_decided_by_the_script_run_as_a_process(worker_worktree, tmp_path, form):
+    """Run as a script the hook reads a full commit id and the list of refs with lib/pe_git, which only the shell
+    reader's loading puts on its path."""
+    env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
+    command = form % git(worker_worktree, "rev-parse", "HEAD").strip()
+    payload = json.dumps(bash_call(command, worker_worktree)).encode("utf-8")
+    proc = subprocess.run([sys.executable, str(SCRIPT)], cwd=str(tmp_path), input=payload, capture_output=True,
+                          env=env, timeout=120)
+    assert (proc.returncode, proc.stdout, proc.stderr) == (0, b"", b"")
+
+
+FORMS_REASON = "runs git only in these forms"
+IDENTITY = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+
+
+@pytest.fixture
+def named_refs(worker_worktree):
+    """The refs the names of a worker's switch must not meet: a remote with its HEAD, a sync branch, a tag and a loose
+    branch named after a commit (the second in upper case), a packed branch whose name the disk reads as a;b, and a
+    packed feature/x, whose folder a new Feature would take."""
+    main = worker_worktree.parent / "main"
+    sha = git(main, "rev-parse", "HEAD").strip()
+    tree = git(main, "rev-parse", "HEAD^{tree}").strip()
+    tagged, upper = (git(main, "commit-tree", "-p", sha, "-m", name, tree, env=IDENTITY).strip() for name in "bc")
+    git(main, "update-ref", "refs/remotes/origin/main", sha)
+    git(main, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    git(main, "branch", "w-sync", sha)
+    git(main, "branch", "a;b", sha)  # U+037E GREEK QUESTION MARK, whose canonical form is ;
+    git(main, "branch", "feature/x", sha)
+    git(main, "pack-refs", "--all")
+    git(main, "tag", tagged, sha)
+    git(main, "update-ref", "refs/heads/" + upper.upper(), sha)
+    return {"sha": sha, "short": sha[:7], "tagged": tagged, "upper": upper}
+
+
+OUTSIDE_THE_FORMS = [
+    # switch: the closed form, the names it must not take and the commit it must name
+    "git switch -c x --no-create main", "git switch -c w1 origin/main", "git switch -C w9 %(sha)s", "git switch main",
+    "git switch -c " + "a" * 40 + " %(sha)s", "git switch -c " + "A" * 40 + " %(sha)s",
+    "git switch -c " + "b" * 64 + " %(sha)s", "git switch -c e85ecc0 %(sha)s", "git switch -c origin/main %(sha)s",
+    "git switch -c feature/x %(sha)s", "git switch -c Integration %(sha)s", "git switch -c origin %(sha)s",
+    "git switch -c Origin %(sha)s", "git switch -c w1 %(short)s", "git switch -c w-x integration",
+    "git switch -c w-sync %(sha)s", "git switch -c w1 %(tagged)s", "git switch -c w1 %(upper)s",
+    "git switch -c 'wé' %(sha)s", "git switch -c 'straße' %(sha)s", "git switch -c 'Key' %(sha)s",
+    "git switch -c 'a;b' %(sha)s", "git switch -c w1 %(sha)s -c w2", "git switch -c Feature %(sha)s",
+    # merge
+    "git merge %(sha)s", "git merge --autostash %(sha)s", "git merge --autos %(sha)s",
+    "git merge --no-autostash %(short)s",
+    "git merge --no-autostash integration", "git merge --continue", "git merge --abort",
+    "git merge --no-autostash -m x %(sha)s", "git merge --no-autostash %(sha)s --autostash -q",
+    "git merge --no-autostash %(sha)s -m x --autostash",
+    # checkout
+    "git checkout main", "git checkout a.py", "git checkout -B main %(sha)s -- a.py", "git checkout --theirs -- a.py",
+    "git checkout %(sha)s -- a.py", "git checkout --",
+    # other subcommands, and the output file of the reads
+    "git remote update", "git hist", "git rebase --update-refs main", "git diff --output=/tmp/x",
+    "git show --output=/tmp/x %(sha)s", "git log --output=/tmp/x", "git log --output /tmp/x", "git branch --list",
+    # moved from the tests of the denial list that this one replaces
+    "git stash", "git stash push -m x", "git stash list", "git -C . stash pop",
+    "git worktree remove ../other", "git worktree prune",
+    "git branch -D x", "git branch -f integration HEAD", "git branch -d x", "git branch --delete x",
+    "git branch -m new", "git branch --move a b", "git branch -M a b", "git branch --force x HEAD",
+    "git branch -C x integration", "git branch -Df x", "git branch --del x",
+    "git tag -d v1", "git tag -f v1", "git tag --delete v1", "git tag -fa v1 -m x",
+    "git fetch . HEAD:integration", "git fetch origin main:main", "git pull . w:integration",
+    "git fetch origin --refmap=a:b", "git fetch --refmap=x:y origin main", "git pull --refmap=x:y origin main",
+    "git fetch https://example.org/repo.git main", "git fetch --prune --prune-tags origin",
+    "git fetch -P origin", "git fetch --tags --force origin", "git fetch -f origin",
+    "git pull --force origin main", "git fetch --force origin tag v1", "git fetch origin tag v1",
+    "git fetch", "git fetch origin", "git fetch origin main", "git pull origin main",
+    "git push", "git push . HEAD:integration", "git push origin w",
+    "git update-ref refs/heads/integration HEAD",
+    "git config core.worktree ../main", "git config --unset user.name", "git config set user.name x",
+    # moved from the tests that gave them no decision
+    "git tag v1", "git tag -l", "git tag -a v1 -m x", "git config --get user.name", "git config --list",
+    "git config get user.name", "git switch -C w-sync HEAD", "git checkout -B w2",
+    "git merge integration", "git branch", "git worktree list", "git branch -vv", "git branch --sort=-committerdate",
+    "git branch --merged",
+]
+
+
+@pytest.mark.parametrize("command", OUTSIDE_THE_FORMS)
+def test_a_worker_git_command_outside_its_forms_is_denied(worker_worktree, named_refs, command):
+    reason = hook.decide(bash_call(command % named_refs, worker_worktree))
+    assert reason and FORMS_REASON in reason
+
+
+@pytest.mark.parametrize("failure", [None, subprocess.CompletedProcess(["git"], 128, "", "fatal: bad object")],
+                         ids=["no answer", "exit 128"])
+def test_a_worker_switch_is_denied_when_git_gives_no_list_of_refs(worker_worktree, named_refs, monkeypatch, failure):
+    """The switch fails closed: git that does not answer, or answers with an error, lists no ref the name may meet."""
+    real = hook._git
+
+    def no_refs(cwd, *args):
+        return failure if args[:1] == ("for-each-ref",) else real(cwd, *args)
+
+    monkeypatch.setattr(hook, "_git", no_refs)
+    reason = hook.decide(bash_call("git switch -c w1 %(sha)s" % named_refs, worker_worktree))
+    assert reason and FORMS_REASON in reason
+
+
+def test_a_worker_switch_reads_a_ref_named_like_the_folder_of_the_remotes(worker_worktree):
+    """With no remote, git 2.54 lets refs/remotes itself be a ref: a name with no folder after it takes no name."""
+    main = worker_worktree.parent / "main"
+    sha = git(main, "rev-parse", "HEAD").strip()
+    git(main, "update-ref", "refs/remotes", sha)
+    assert hook.decide(bash_call("git switch -c w9 " + sha, worker_worktree)) is None
+
+
+def listed_subcommands(reason):
+    """The subcommands that the list clause of the reason names, the text between the first ': ' and '; a <commit>'."""
+    names = set()
+    for part in reason.split(": ", 1)[1].split("; a <commit>", 1)[0].split("; "):
+        words = part.replace(",", " ").split()
+        words = words[1:] if words[0] == "and" else words
+        assert words[0] == "git", part
+        for word in words[1:]:
+            if word == "and":
+                continue
+            if word in ("in", "without") or not re.fullmatch(r"[a-z][a-z-]*", word):
+                break
+            names.add(word)
+    return names
+
+
+def test_the_form_reason_lists_exactly_the_permitted_subcommands():
+    assert listed_subcommands(hook._WORKER_GIT_FORM_REASON) == set(hook._WORKER_GIT_FORMS)
+
+
+def test_a_denied_git_form_says_how_to_name_a_commit_and_the_need(worker_worktree):
+    reason = hook.decide(bash_call("git fetch origin", worker_worktree))
+    for needed in ("git rev-parse <name> prints", "printable ASCII", "name any other need in the delivery file"):
+        assert reason and needed in reason, needed
+
+
+GIT_FORMS_IN_USE = [
+    "git commit -F .pe/commit-message.txt", "git commit -a -q -F m.txt", "git status --porcelain --untracked-files=all",
+    "git add -A", "git rm -q a.py", "git rev-parse --show-toplevel", "git rev-parse integration",
+    "git log --oneline -1",
+    "git diff --stat", "git show --format=%%H --stat %(sha)s", "git branch --show-current", "git switch -c w1 %(sha)s",
+    "git switch -c w1 " + "b" * 64, "git switch -c w-sync2 %(sha)s", "git switch -c w1.fix_2 %(sha)s",
+    "git merge --no-autostash %(sha)s", "git merge --no-autostash %(sha)s -m x", "git checkout -- a.py", "git",
+    "git -C . switch -c w2 %(sha)s", "git log --output-indicator-new=x -1", "git switch -c x %(sha)s",
+]
+
+
+@pytest.mark.parametrize("command", GIT_FORMS_IN_USE)
+def test_the_git_forms_a_worker_uses_get_no_decision(worker_worktree, named_refs, command):
+    assert hook.decide(bash_call(command % named_refs, worker_worktree)) is None
