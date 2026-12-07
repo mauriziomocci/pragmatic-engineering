@@ -590,7 +590,7 @@ def test_the_temporary_worktrees_are_gone_on_every_exit(delivery, scenario, comm
 
 
 def test_no_text_says_that_the_script_changes_nothing_or_that_the_command_is_confined():
-    """With ``--red`` the script adds and removes worktrees and prunes, and the command inherits the environment."""
+    """With ``--red`` the script adds and removes worktrees, and the command inherits the environment."""
     claims = ("changes nothing", "no others", "nessun'altra")
     whole = [SCRIPT, REPO_ROOT / "skills" / "team-lead" / "SKILL.md"]
     about_it = [line for name in ("README.md", "README.it.md")
