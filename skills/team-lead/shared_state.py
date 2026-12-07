@@ -61,11 +61,11 @@ reads; a relative ``core.excludesFile`` or ``core.attributesFile``, read here fr
 worker's status from the worker's; a program that a compared hook calls in turn, which is compared only where it lies
 in a compared place. The global files are compared even where a setting or ``GIT_CONFIG_GLOBAL`` puts others in
 their place, so a change to one that git does not read is an exit 4 too; so is an integration that changes a file that
-a hook of the common folder links to, to accept; and a record written by an earlier version of this script differs on
-every compared file, which the closing step avoids by removing the record. A compared file that cannot be read stops
-the run with exit 2, not 4. A printed line that holds a single quote, passed as ``accept '<line>'``, is split by the
-shell, whose pieces ``accept`` refuses with exit 2, or joined into the line of another item (``a'b'c`` gives ``abc``),
-which ``accept`` records and the next comparison lists as a difference; with each ``'`` written as ``'\\''`` it passes
+a hook of the common folder links to, to accept. A compared file that cannot be read stops
+the run with exit 2, not 4. A printed line that holds single quotes, passed as ``accept '<line>'``, either leaves an
+unterminated quote, which the shell refuses so ``accept`` never runs, or is split by the shell, whose pieces
+``accept`` refuses with exit 2, or is joined into the line of another item (``a'b'c`` gives ``abc``), which
+``accept`` records and the next comparison lists as a difference; with each ``'`` written as ``'\\''`` it passes
 whole.
 """
 import argparse

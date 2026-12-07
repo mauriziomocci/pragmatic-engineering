@@ -1859,14 +1859,11 @@ GUIDED_SENTENCES = {
         # the check of the shared state: after the fact, and another session's write is an exit 4 too
         ("the system attributes file, `%(prefix)/` paths, the environment or the `-c` of a command, or a program "
          "that a compared hook calls, unless it lies in a compared place. An integration that changes a file that a "
-         "hook of the common folder links to gives exit 4 at the next check, to accept, and a record left by an "
-         "earlier version of the plugin differs on every compared file: the closing of the run removes the record, "
-         "so a new run starts clean.",
+         "hook of the common folder links to gives exit 4 at the next check, to accept.",
          "il file degli attributi di sistema, i percorsi `%(prefix)/`, l'ambiente o il `-c` di un comando, o un "
          "programma che un hook confrontato chiama, a meno che stia in un posto confrontato. Un'integrazione che "
          "cambia un file a cui rimanda un hook della cartella comune dà l'uscita 4 al controllo successivo, da "
-         "accettare, e una registrazione lasciata da una versione precedente del plugin differisce su ogni file "
-         "confrontato: la chiusura della corsa toglie la registrazione, così una corsa nuova parte pulita."),
+         "accettare."),
         ("The worker's status does not look inside a submodule, so uncommitted changes in a submodule's checkout do "
          "not make the worktree unclean.",
          "Lo stato del worker non guarda dentro un sottomodulo, quindi le modifiche non ancora in un commit nel "
