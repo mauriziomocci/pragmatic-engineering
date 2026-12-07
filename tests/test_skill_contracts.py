@@ -478,9 +478,10 @@ CONTRACTS: Dict[str, Contract] = {
             "Closing",
         ),
         phrases=(
-            "an approved plan", "branch (ASCII, no `/`)", "at least two disjoint file areas", "a test environment for each suite",
+            "an approved plan", "branch (new, ASCII, no `/`, not all hex)", "at least two disjoint file areas",
+            "a test environment for each suite",
             # the one file every worker edits: each ticks only its own boxes, and its conflicts are the worker's
-            "so that no two workers edit the same file, except the shared task file, where each worker ticks only its "
+            "so no two workers edit the same file, except the shared task file, where each worker ticks only its "
             "own boxes and a conflict is the worker's, like any other;",
             "OWNED:", "TESTS:", "exits 1", "exits 3", "--remerge-diff", "--reviewed",
             "before the review and again after the PASS",
@@ -522,8 +523,8 @@ CONTRACTS: Dict[str, Contract] = {
             # every commit of the integration branch sits in a reviewed range: the coordinator only integrates
             "The coordinator makes no commit on the integration branch other than the integrations",
             "a worker ticks its own tasks in its delivery, the task file in its `OWNED:` lines",
-            "any other change to a tracked file, a deferral record included, goes into a worker's package, so that it "
-            "is reviewed",
+            "any other change to a tracked file, a deferral record included, goes into a worker's package, so it is "
+            "reviewed",
             "archived only when its branch is integrated and its report recorded",
             # the worktrees of sub-agents live inside the repository: excluded before the first launch, removed after
             "Before the first sub-agent launch", "`.claude/worktrees/`", "`git rev-parse --git-path info/exclude`",

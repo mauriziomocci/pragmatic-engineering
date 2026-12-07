@@ -1108,7 +1108,6 @@ def test_a_worker_git_command_with_its_own_configuration_is_denied(worker_worktr
 @pytest.mark.parametrize("command", [
     "python3 -m pytest -q 2>&1 | tail -5", "rm -rf build 2>/dev/null", "rm -f build.log >> /tmp/log 2>&1",
     "env -u HOME rm -rf build", "sudo -u bob ls",
-   
     "rm -rf 'build dir'", "git commit -F .pe/commit-message.txt",
     "[ -d build ] && rm -rf build", "python3 -c \"print('x')\"", "git log --format=%h -3", "grep -rn 'a|b' src",
     "make CC=gcc", "ls -la ~", "git diff HEAD~1 -- docs", "echo ok\n\npython3 -m pytest -q", "cd docs;",
@@ -1174,7 +1173,9 @@ def test_worker_commands_inside_the_worktree_get_no_decision(worker_worktree, co
     assert hook.decide(bash_call(command % {"root": worker_worktree.as_posix()}, worker_worktree)) is None
 
 
-WORKER_PLACEHOLDERS = {"<integration tip>": "a" * 40, "<branch>": "w1", "<tip>": "b" * 40}
+WORKER_PLACEHOLDERS = {
+    "<integration tip>": "a" * 40, "<integration branch>": "integration", "<branch>": "w1", "<tip>": "b" * 40,
+}
 
 
 def test_every_git_command_of_the_worker_definition_passes_the_check(worker_worktree):
@@ -1237,6 +1238,18 @@ def test_a_worker_command_is_decided_by_the_script_run_as_a_process(worker_workt
     assert proc.returncode == 2 and b"deletes only" in proc.stderr
 
 
+@pytest.mark.parametrize("form", ["git merge --no-autostash %s", "git switch -c w7 %s"])
+def test_a_permitted_git_form_is_decided_by_the_script_run_as_a_process(worker_worktree, tmp_path, form):
+    """Run as a script the hook reads a full commit id and the list of refs with lib/pe_git, which only the shell
+    reader's loading puts on its path."""
+    env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
+    command = form % git(worker_worktree, "rev-parse", "HEAD").strip()
+    payload = json.dumps(bash_call(command, worker_worktree)).encode("utf-8")
+    proc = subprocess.run([sys.executable, str(SCRIPT)], cwd=str(tmp_path), input=payload, capture_output=True,
+                          env=env, timeout=120)
+    assert (proc.returncode, proc.stdout, proc.stderr) == (0, b"", b"")
+
+
 FORMS_REASON = "runs git only in these forms"
 IDENTITY = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 
@@ -1244,7 +1257,8 @@ IDENTITY = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NA
 @pytest.fixture
 def named_refs(worker_worktree):
     """The refs the names of a worker's switch must not meet: a remote with its HEAD, a sync branch, a tag and a loose
-    branch named after a commit (the second in upper case), and a packed branch whose name the disk reads as a;b."""
+    branch named after a commit (the second in upper case), a packed branch whose name the disk reads as a;b, and a
+    packed feature/x, whose folder a new Feature would take."""
     main = worker_worktree.parent / "main"
     sha = git(main, "rev-parse", "HEAD").strip()
     tree = git(main, "rev-parse", "HEAD^{tree}").strip()
@@ -1253,6 +1267,7 @@ def named_refs(worker_worktree):
     git(main, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
     git(main, "branch", "w-sync", sha)
     git(main, "branch", "a;b", sha)  # U+037E GREEK QUESTION MARK, whose canonical form is ;
+    git(main, "branch", "feature/x", sha)
     git(main, "pack-refs", "--all")
     git(main, "tag", tagged, sha)
     git(main, "update-ref", "refs/heads/" + upper.upper(), sha)
@@ -1268,9 +1283,10 @@ OUTSIDE_THE_FORMS = [
     "git switch -c Origin %(sha)s", "git switch -c w1 %(short)s", "git switch -c w-x integration",
     "git switch -c w-sync %(sha)s", "git switch -c w1 %(tagged)s", "git switch -c w1 %(upper)s",
     "git switch -c 'wé' %(sha)s", "git switch -c 'straße' %(sha)s", "git switch -c 'Key' %(sha)s",
-    "git switch -c 'a;b' %(sha)s", "git switch -c w1 %(sha)s -c w2",
+    "git switch -c 'a;b' %(sha)s", "git switch -c w1 %(sha)s -c w2", "git switch -c Feature %(sha)s",
     # merge
-    "git merge %(sha)s", "git merge --autostash %(sha)s", "git merge --autos %(sha)s", "git merge --no-autostash %(short)s",
+    "git merge %(sha)s", "git merge --autostash %(sha)s", "git merge --autos %(sha)s",
+    "git merge --no-autostash %(short)s",
     "git merge --no-autostash integration", "git merge --continue", "git merge --abort",
     "git merge --no-autostash -m x %(sha)s", "git merge --no-autostash %(sha)s --autostash -q",
     "git merge --no-autostash %(sha)s -m x --autostash",
@@ -1310,11 +1326,14 @@ def test_a_worker_git_command_outside_its_forms_is_denied(worker_worktree, named
     assert reason and FORMS_REASON in reason
 
 
-def test_a_worker_switch_is_denied_when_git_lists_no_refs(worker_worktree, named_refs, monkeypatch):
+@pytest.mark.parametrize("failure", [None, subprocess.CompletedProcess(["git"], 128, "", "fatal: bad object")],
+                         ids=["no answer", "exit 128"])
+def test_a_worker_switch_is_denied_when_git_gives_no_list_of_refs(worker_worktree, named_refs, monkeypatch, failure):
+    """The switch fails closed: git that does not answer, or answers with an error, lists no ref the name may meet."""
     real = hook._git
 
     def no_refs(cwd, *args):
-        return None if args[:1] == ("for-each-ref",) else real(cwd, *args)
+        return failure if args[:1] == ("for-each-ref",) else real(cwd, *args)
 
     monkeypatch.setattr(hook, "_git", no_refs)
     reason = hook.decide(bash_call("git switch -c w1 %(sha)s" % named_refs, worker_worktree))
@@ -1349,7 +1368,8 @@ def test_a_denied_git_form_says_how_to_name_a_commit_and_the_need(worker_worktre
 
 GIT_FORMS_IN_USE = [
     "git commit -F .pe/commit-message.txt", "git commit -a -q -F m.txt", "git status --porcelain --untracked-files=all",
-    "git add -A", "git rm -q a.py", "git rev-parse --show-toplevel", "git rev-parse integration", "git log --oneline -1",
+    "git add -A", "git rm -q a.py", "git rev-parse --show-toplevel", "git rev-parse integration",
+    "git log --oneline -1",
     "git diff --stat", "git show --format=%%H --stat %(sha)s", "git branch --show-current", "git switch -c w1 %(sha)s",
     "git switch -c w1 " + "b" * 64, "git switch -c w-sync2 %(sha)s", "git switch -c w1.fix_2 %(sha)s",
     "git merge --no-autostash %(sha)s", "git merge --no-autostash %(sha)s -m x", "git checkout -- a.py", "git",

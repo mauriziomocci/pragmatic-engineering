@@ -66,14 +66,14 @@
    (OBJECT_ID of lib/pe_git.py), and a new branch is printable ASCII without a
    space or / and is not four or more hexadecimal digits. git switch is also
    denied when its branch, folded as a disk that ignores letter case and
-   Unicode normalization folds it (_folded), is the name of a branch or of a
-   remote, or when a ref bears its commit as a name, both read with one git
-   for-each-ref (_switch_is_ambiguous), and when git gives no list: on such a
-   disk a new Main beside a packed main is what every checkout then reads as
-   main, and git switch looks its start point up as a ref before it reads a
-   commit, while git merge reads the object. The forms hold the words only:
-   what a permitted form, or a way past them, changes in what the worktrees
-   share is seen afterwards by the delivery check of
+   Unicode normalization folds it (_folded), is the name, or the first folder,
+   of a branch or of a remote, or when a ref bears its commit as a name, both
+   read with one git for-each-ref (_switch_is_ambiguous), and when git gives no
+   list: on such a disk a new Main beside a packed main is what every checkout
+   then reads as main, and git switch looks its start point up as a ref before
+   it reads a commit, while git merge reads the object. The forms hold the
+   words only: what a permitted form, or a way past them, changes in what the
+   worktrees share is seen afterwards by the delivery check of
    skills/team-lead/shared_state.py, and only for what it compares. The
    operands are read as getopt reads them: the options end at -- or at the
    first word that is not one, and
@@ -376,9 +376,9 @@ _WORKER_GIT_FORM_REASON = (
     "show without --output; git branch --show-current; git switch -c <branch> <commit>; git merge --no-autostash "
     "<commit>, with -m <message> after it or not; and git checkout -- <path>...; a <commit> is a full commit id, which "
     "git rev-parse <name> prints, and for git switch no ref may bear it as its name; a <branch> is a new name in "
-    "printable ASCII without a space or /, not four or more hexadecimal digits, and not the name of a branch or remote "
-    "in any letter case; resolve a conflict by editing the file, then git add and git commit; name any other need in "
-    "the delivery file"
+    "printable ASCII without a space or /, not four or more hexadecimal digits, and not the name, or the first folder, "
+    "of a branch or remote in any letter case; resolve a conflict by editing the file, then git add and git commit; "
+    "name any other need in the delivery file"
 )
 _WORKER_GIT_GLOB_REASON = (
     "a worker writes every word of a git command without a glob (*, ?, [), quoted or not, because the shell may "
@@ -461,27 +461,39 @@ def _full_id(word: str) -> bool:
     return bool(OBJECT_ID.fullmatch(word))
 
 
-def _writes_no_file(words: List[str]) -> bool:
+def _any_words(words: List[str], root: Optional[str]) -> bool:
+    return True
+
+
+def _writes_no_file(words: List[str], root: Optional[str]) -> bool:
     """git log, diff and show write a file with --output; git 2.54 takes no abbreviation of it."""
     return not any(word == "--output" or word.startswith("--output=") for word in words)
 
 
-# The git subcommands a worker runs, each with the test of the words after it; any other is denied.
-_WORKER_GIT_FORMS: Dict[str, Callable[[List[str]], bool]] = {
-    "status": lambda words: True,
-    "rev-parse": lambda words: True,
-    "add": lambda words: True,
-    "rm": lambda words: True,
-    "commit": lambda words: True,
+def _switch_form(words: List[str], root: Optional[str]) -> bool:
+    """git switch -c <new branch> <full commit id>, when no ref could be written or read in place of those it names."""
+    return (
+        len(words) == 3 and words[0] == "-c" and bool(_NEW_BRANCH.fullmatch(words[1])) and _full_id(words[2])
+        and not _switch_is_ambiguous(words[1], words[2], root)
+    )
+
+
+# The git subcommands a worker runs, each with the test of the words after it and of the worktree's root; any other is
+# denied.
+_WORKER_GIT_FORMS: Dict[str, Callable[[List[str], Optional[str]], bool]] = {
+    "status": _any_words,
+    "rev-parse": _any_words,
+    "add": _any_words,
+    "rm": _any_words,
+    "commit": _any_words,
     "log": _writes_no_file,
     "diff": _writes_no_file,
     "show": _writes_no_file,
-    "branch": lambda words: words == ["--show-current"],
-    "switch": lambda words: len(words) == 3 and words[0] == "-c" and bool(_NEW_BRANCH.fullmatch(words[1]))
-    and _full_id(words[2]),
-    "merge": lambda words: len(words) in (2, 4) and words[0] == "--no-autostash" and _full_id(words[1])
+    "branch": lambda words, root: words == ["--show-current"],
+    "switch": _switch_form,
+    "merge": lambda words, root: len(words) in (2, 4) and words[0] == "--no-autostash" and _full_id(words[1])
     and words[2:3] in ([], ["-m"]),
-    "checkout": lambda words: len(words) >= 2 and words[0] == "--",
+    "checkout": lambda words, root: len(words) >= 2 and words[0] == "--",
 }
 
 
@@ -499,15 +511,14 @@ def _switch_is_ambiguous(branch: str, commit: str, root: Optional[str]) -> bool:
     origin before refs/remotes/origin/HEAD, in every worktree. git switch also looks its start point up as a ref before
     it reads it as a commit, tags included, so a ref named after the commit would be read in its place.
     """
+    from pe_git import output_lines  # lib is on sys.path once the reader is loaded, see _shell_reader
     found = _git(root, "for-each-ref", "--format=%(refname)") if root else None
     if not found or found.returncode != 0:
         return True
-    refs = _folded(found.stdout).splitlines()
-    taken = set()
-    for ref in refs:
-        kind, _, rest = ref[len("refs/"):].partition("/")
-        if kind in ("heads", "remotes"):
-            taken.add(rest if kind == "heads" else rest.partition("/")[0])
+    refs = [_folded(ref) for ref in output_lines(found.stdout)]
+    # a new branch has no /, so the first part of a branch or remote is what it may meet: the whole name of main or
+    # origin, and the folder of feature/x, which a new Feature would take on such a disk
+    taken = {ref.split("/")[2] for ref in refs if ref.split("/")[1] in ("heads", "remotes")}
     return _folded(branch) in taken or any(commit in ref.split("/") for ref in refs)
 
 
@@ -522,11 +533,7 @@ def _git_problem(statement: "ShellStatement", cwd: Any, root: Optional[str]) -> 
     if not words:
         return None  # a bare git prints its usage and reads nothing
     allowed = _WORKER_GIT_FORMS.get(words[0])
-    if not (allowed and allowed(words[1:])):
-        return _WORKER_GIT_FORM_REASON
-    if words[0] == "switch" and _switch_is_ambiguous(words[2], words[3], root):
-        return _WORKER_GIT_FORM_REASON
-    return None
+    return None if allowed and allowed(words[1:], root) else _WORKER_GIT_FORM_REASON
 
 
 _StatementCheck = Callable[["ShellStatement", Any, Optional[str]], Optional[str]]

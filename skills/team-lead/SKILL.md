@@ -10,7 +10,7 @@ description: Use when an approved plan is to be built by several workers at once
 Use it only when all four conditions hold:
 
 - an approved plan, its tasks written and approved by the user in chat;
-- at least two disjoint file areas in that plan, so that no two workers edit the same file, except the shared task file, where each worker ticks only its own boxes and a conflict is the worker's, like any other;
+- at least two disjoint file areas in that plan, so no two workers edit the same file, except the shared task file, where each worker ticks only its own boxes and a conflict is the worker's, like any other;
 - a test environment for each suite that runs at the same time: its own database, port and cache index;
 - no other session writes the repository during the run.
 
@@ -34,7 +34,7 @@ Before the first sub-agent launch, add `.claude/worktrees/`, where the host puts
 
 ## The brief
 
-The worker's prompt, fixed: integration tip, branch (ASCII, no `/`), tasks with their red tests, test command, its own resources, its numbers and generated files, and the lines the delivery check reads:
+The worker's prompt, fixed: integration tip, branch (new, ASCII, no `/`, not all hex), tasks with their red tests, test command, its own resources, its numbers and generated files, and the lines the delivery check reads:
 
 - `OWNED: <glob>` names the files it may change and `TESTS: <glob>` its test files, for `--red`: one line per pattern, `*` crosses `/`.
 
@@ -74,7 +74,7 @@ After the worker brought the integration tip into its branch: `blunt-reviewer` o
 
 ## Integration
 
-The coordinator never resolves a conflict: the worker does, in its worktree, and the author regenerates the generated files inside the reviewed range; the coordinator repeats it only as a check. The coordinator makes no commit on the integration branch other than the integrations: a worker ticks its own tasks in its delivery, the task file in its `OWNED:` lines, and any other change to a tracked file, a deferral record included, goes into a worker's package, so that it is reviewed. Integrate one delivery at a time, right after the run after the PASS, in order of arrival, the commit id that the run after the PASS accepted, never the branch name, because the worker can move its branch: `git merge --ff-only` of it, or where the project wants a merge commit `git merge-base --is-ancestor` then `--no-ff`. A checkout served by a running process gets only the fast-forward. After each integration run the tests of the modules touched by the incoming branch and by those integrated before it: a clean merge can be red.
+The coordinator never resolves a conflict: the worker does, in its worktree, and the author regenerates the generated files inside the reviewed range; the coordinator repeats it only as a check. The coordinator makes no commit on the integration branch other than the integrations: a worker ticks its own tasks in its delivery, the task file in its `OWNED:` lines, and any other change to a tracked file, a deferral record included, goes into a worker's package, so it is reviewed. Integrate one delivery at a time, right after the run after the PASS, in order of arrival, the commit id that the run after the PASS accepted, never the branch name, because the worker can move its branch: `git merge --ff-only` of it, or where the project wants a merge commit `git merge-base --is-ancestor` then `--no-ff`. A checkout served by a running process gets only the fast-forward. After each integration run the tests of the modules touched by the incoming branch and by those integrated before it: a clean merge can be red.
 
 ## Decisions
 
