@@ -20,8 +20,8 @@ Every run reads the record of what the worktrees share, ``.pe/shared-state.json`
 ``shared_state.py`` keeps, and compares it with what is there now before each git command that can start a program:
 before the worker's status, before each temporary worktree of ``--red`` and the copy of its test files, and before the
 merges are read; two comparisons without ``--red``, five with it. Exit 4, which wins over 1 and 3: the shared state
-changed, each change with its recorded and its found value; it goes to the user, never to the worker, and
-``shared_state.py accept`` records what the user accepts.
+changed, each change with its recorded and its found value, on a line quoted for the shell; it goes to the user,
+never to the worker, and ``shared_state.py accept``, given the lines as printed, records what the user accepts.
 
 Exit 1, a refusal, with every reason on standard error: the branch does not point to the declared tip; the worktree's
 ``.git`` leads to a git folder that is neither this repository's common folder nor a folder directly under its
@@ -337,8 +337,8 @@ def main(argv: Sequence[str]) -> int:
             return 1
         reasons = review_reasons(request)
     except SharedStateChanged as changed:
-        for change in changed.changes:
-            print(change.line(), file=sys.stderr)
+        for change in changed.changes:  # quoted for the shell: names come from whoever wrote the shared state
+            print(shlex.quote(change.line()), file=sys.stderr)
         print("verify_delivery: each change above, with its recorded and its found value: it goes to the user, "
               "never to the worker; `shared_state.py accept` records what the user accepts", file=sys.stderr)
         return 4

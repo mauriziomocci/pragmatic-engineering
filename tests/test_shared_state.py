@@ -6,7 +6,6 @@ imported, and its reader runs in a repository made for each test, as the current
 """
 import json
 import os
-import shlex
 import shutil
 import socket
 import subprocess
@@ -580,11 +579,11 @@ def test_accept_of_an_unquoted_line_says_what_a_line_starts_with_and_how_to_pass
     assert run(repo, "start", "--integration", "main", "--team", "w1").returncode == 0
     proc = run(repo, "accept", "verify_delivery:", "shared", "state")
     usage_error(proc, "such a line starts with %r" % PRINTED)
-    assert "pass each whole line as one quoted argument" in proc.stderr
+    assert "pass each line as exit 4 printed it" in proc.stderr
 
 
 def test_the_usage_and_the_parser_name_whole_lines():
-    assert "shared_state.py accept '<line>'..." in shared_state.__doc__
+    assert "shared_state.py accept <line>..." in shared_state.__doc__
     assert shared_state.parser().parse_args(["accept", PRINTED + "{}"]).lines == [PRINTED + "{}"]
 
 
@@ -597,32 +596,6 @@ def test_start_refuses_to_read_again_over_a_record_of_the_run(repo):
     assert load(repo) == first
     (repo / ".pe" / "shared-state.json").unlink()
     assert run(repo, "start", "--integration", "main", "--team", "w1").returncode == 0
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="a POSIX shell")
-def test_a_line_with_quotes_passes_whole_only_with_each_quote_written_as_the_shell_wants(repo):
-    """Measured with sh: inside single quotes, ``'b'`` closes and reopens them, so ``a'b'c`` becomes ``abc``, a line for
-    another item; each ``'`` written as ``'\\''`` keeps the line whole."""
-    assert run(repo, "start", "--integration", "main", "--team", "w1").returncode == 0
-    line = PRINTED + json.dumps({"item": ["ref", "refs/heads/a'b'c"], "recorded": None, "found": SHA})
-    script = shlex.join([sys.executable, str(SCRIPT), "accept"])
-    env = {**os.environ, "HOME": os.environ["HOME"]}
-    subprocess.run(["sh", "-c", "%s '%s'" % (script, line)], cwd=str(repo), env=env, check=True)
-    assert ref("a'b'c") not in load(repo).items and load(repo).items[ref("abc")] == SHA
-    whole = line.replace("'", "'\\''")
-    subprocess.run(["sh", "-c", "%s '%s'" % (script, whole)], cwd=str(repo), env=env, check=True)
-    assert load(repo).items[ref("a'b'c")] == SHA
-
-
-@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0, reason="no read bit here, or root reads anyway")
-def test_start_cannot_record_a_hook_its_owner_cannot_read_and_says_which(repo):
-    """Run as the hook's owner, as the coordinator is, the script cannot read a hook at 311: start stops with exit 2,
-    so a hook unreadable at start never enters a record from which a later ``chmod u+r`` would pass unseen."""
-    hook = common(repo) / "hooks" / "post-checkout"
-    hook.write_text("#!/bin/sh\n", encoding="utf-8")
-    hook.chmod(0o311)
-    usage_error(run(repo, "start", "--integration", "main", "--team", "w1"), "Permission denied")
-    assert "post-checkout" in run(repo, "start", "--integration", "main", "--team", "w1").stderr
 
 
 def test_a_record_that_cannot_be_written_exits_2_with_the_reason(repo):

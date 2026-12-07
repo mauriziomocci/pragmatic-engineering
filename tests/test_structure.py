@@ -2283,15 +2283,15 @@ GUIDED_SENTENCES = {
          "folder of team-lead>/shared_state.py start --integration <branch> --team <branch>...` before the first "
          "worker and never again during the run (it refuses while the record is there, which the closing of the run "
          "removes), `team <branch>...` before launching a branch that the record lacks, `merged <sha>` after each "
-         "integration, and `accept '<line>'...`, each a whole line that exit 4 printed and you accepted, quoted as "
-         "one argument, with each `'` in it written as `'\\''`.",
+         "integration, and `accept <line>...`, each a line that exit 4 printed and you accepted, passed as printed: "
+         "exit 4 prints each line ready for the shell.",
          "`skills/team-lead/shared_state.py` tiene quella registrazione, in `.pe/shared-state.json` del checkout, "
          "ed esce con 0, o con 2 per un errore d'uso. Per eseguirlo a mano, dal checkout del repository: `python3 "
          "<la cartella di team-lead>/shared_state.py start --integration <ramo> --team <ramo>...` prima del primo "
          "worker e mai più durante la corsa (rifiuta finché la registrazione c'è, e la chiusura della corsa la "
          "toglie), `team <ramo>...` prima di lanciare un ramo che la registrazione non ha, `merged <sha>` dopo ogni "
-         "integrazione e `accept '<riga>'...`, ciascuna una riga intera che l'uscita 4 ha stampato e che hai "
-         "accettato, tra virgolette come un solo argomento, con ogni `'` scritto come `'\\''`."),
+         "integrazione e `accept <riga>...`, ciascuna una riga che l'uscita 4 ha stampato e che hai accettato, "
+         "passata come è stata stampata: l'uscita 4 stampa ogni riga già pronta per la shell."),
         # the record is one of the files of `.pe/`
         ("in the coordinator's checkout also `shared-state.json` (the record of the shared state)",
          "nel checkout del coordinatore anche `shared-state.json` (la registrazione dello stato condiviso)"),

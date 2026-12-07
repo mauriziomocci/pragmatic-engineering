@@ -559,8 +559,8 @@ CONTRACTS: Dict[str, Contract] = {
             "the worktrees outside the team: an active one fails the fourth condition; ask the user which are active, "
             "and with the user away count every one but yours as active.",
             "Never run `start` again in the run, since it reads git anew: `team <branch>` before launching a branch it "
-            "lacks, `merged <new integration tip>` after an integration, `accept '<line>'...` of what the user "
-            "accepted after an exit 4.",
+            "lacks, `merged <new integration tip>` after an integration, `accept <line>...`, each as printed, of what "
+            "the user accepted after an exit 4.",
             # rules that a cut to fit the cap removed once (D-26-PE-7): each holds a decision no other line holds here
             "The project's instructions change them and name the resources (`engineering-principles`, isolated "
             "sessions).",

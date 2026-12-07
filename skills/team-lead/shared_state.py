@@ -5,7 +5,7 @@ Usage, from the coordinator's checkout:
 python3 <this skill's folder>/shared_state.py start --integration <branch> --team <branch>...
 python3 <this skill's folder>/shared_state.py team <branch>...
 python3 <this skill's folder>/shared_state.py merged <sha>
-python3 <this skill's folder>/shared_state.py accept '<line>'...
+python3 <this skill's folder>/shared_state.py accept <line>...
 
 The record is ``.pe/shared-state.json`` at the root of that checkout, outside the common folder of the repository
 (``git rev-parse --git-common-dir``), where both scripts find it. ``start`` is the one full read of a run: it refuses
@@ -14,7 +14,7 @@ while a record is there, which only removing it ends, and lists the worktrees ou
 the one before and never read again, so nothing that changed since the last clean comparison is absorbed: ``team``
 adds team names before a launch; ``merged <sha>`` moves the integration branch, and the HEAD of the worktrees on it, to
 the commit just integrated (after ``--ff-only`` the accepted sha, after ``--no-ff`` ``git rev-parse HEAD`` right after
-the merge); ``accept`` takes lines whole, each one argument, as an exit 4 of ``verify_delivery.py`` printed them, and
+the merge); ``accept`` takes the lines that an exit 4 of ``verify_delivery.py`` printed, passed as printed, and
 records the found value printed on each, without reading git, so a later change to the same item stays a difference.
 ``start`` and ``team`` refuse a name equal to ``--integration`` or whose branch is in the record, and ``start`` an
 ``--integration`` that is no branch. Exit 0, or 2 with the reason.
@@ -61,12 +61,8 @@ reads; a relative ``core.excludesFile`` or ``core.attributesFile``, read here fr
 worker's status from the worker's; a program that a compared hook calls in turn, which is compared only where it lies
 in a compared place. The global files are compared even where a setting or ``GIT_CONFIG_GLOBAL`` puts others in
 their place, so a change to one that git does not read is an exit 4 too; so is an integration that changes a file that
-a hook of the common folder links to, to accept. A compared file that cannot be read stops
-the run with exit 2, not 4. A printed line that holds single quotes, passed as ``accept '<line>'``, either leaves an
-unterminated quote, which the shell refuses so ``accept`` never runs, or is split by the shell, whose pieces
-``accept`` refuses with exit 2, or is joined into the line of another item (``a'b'c`` gives ``abc``), which
-``accept`` records and the next comparison lists as a difference; with each ``'`` written as ``'\\''`` it passes
-whole.
+a hook of the common folder links to, to accept. A compared file that cannot be read stops the run with exit 2, not 4.
+The exit-4 lines are printed ready for the shell, and are passed as printed.
 """
 import argparse
 import hashlib
@@ -230,7 +226,7 @@ def printed_change(line: str) -> Tuple[Item, Any]:
     """The item and the found value of one whole line that exit 4 printed."""
     if not line.startswith(PRINTED):
         raise RecordError("%r is not a line that exit 4 of verify_delivery.py printed: such a line starts with %r; "
-                          "pass each whole line as one quoted argument" % (line, PRINTED))
+                          "pass each line as exit 4 printed it" % (line, PRINTED))
     try:
         change = json.loads(line[len(PRINTED):])
         item, found = tuple(change["item"]), frozen(change["found"])

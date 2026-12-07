@@ -133,8 +133,8 @@ def delivery(tmp_path):
 
 
 def listed(proc) -> List[str]:
-    """The lines of the changes that an exit 4 printed, each whole, as ``accept`` takes it."""
-    return [line for line in proc.stderr.splitlines() if line.startswith(PRINTED)]
+    """The lines of the changes that an exit 4 printed, each as ``accept`` receives it once the shell has read it."""
+    return [shlex.split(line)[0] for line in proc.stderr.splitlines() if line.startswith(shlex.quote(PRINTED)[:-1])]
 
 
 def printed(line: str) -> dict:
@@ -795,6 +795,23 @@ def test_a_merge_driver_that_the_test_command_sets_exits_4_before_the_merges_are
     items = changed_items(delivery.run(("--red", delivery.red_command())))
     assert [item[:2] for item in items] == [["config", "merge.spy.driver"]]
     assert calls(counter) == 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a POSIX shell")
+def test_a_printed_line_passed_to_accept_through_the_shell_as_printed_records_its_item_and_runs_nothing(delivery):
+    """A worker names a file and a ref with shell syntax; the coordinator passes each line as SKILL.md says, through
+    a shell: each must reach ``accept`` whole, record its own item and run nothing it holds."""
+    (common(delivery.repo) / "info" / "x';touch m1;'$(touch m2)").write_text("x", encoding="utf-8")
+    git(delivery.repo, "branch", "y';touch${IFS}m3;'$(touch${IFS}m4)")
+    proc = delivery.run()
+    assert proc.returncode == 4, proc.stderr
+    lines = [line for line in proc.stderr.splitlines() if "shared state changed: {" in line]
+    accept = shlex.join([Path(sys.executable).as_posix(), SHARED_STATE.as_posix(), "accept"])
+    for line in lines:
+        subprocess.run(["sh", "-c", "%s %s" % (accept, line)], cwd=str(delivery.repo),
+                       env={**os.environ, **delivery.env()})
+    assert [name for name in ("m1", "m2", "m3", "m4") if (delivery.repo / name).exists()] == []
+    accepted(delivery.run())
 
 
 def test_a_tag_made_between_a_comparison_and_merged_stays_a_difference(delivery):
