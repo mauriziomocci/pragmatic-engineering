@@ -43,8 +43,7 @@ escape. The test files are the files of that diff (``--diff-filter=d``, so none 
 once only those test files of the tip are copied to it: that is the red the worker saw. A refusal carries the last 20
 lines of the command's output, and a refusal for tests that were never red says that a delivery that changes no code
 cannot be red here and points to the rule of team-lead. This is the one place where the script writes: it adds the two
-temporary worktrees and removes them, and runs ``git worktree prune``, which drops the records of every worktree of the
-repository whose ``.git`` file is gone. The command runs the delivery's own code and inherits the environment of the session
+temporary worktrees and removes them. The command runs the delivery's own code and inherits the environment of the session
 that runs the script; the script enforces none of the resources of the brief, so the coordinator sets them in the
 command (``env NAME=value <command>``) or in the environment.
 

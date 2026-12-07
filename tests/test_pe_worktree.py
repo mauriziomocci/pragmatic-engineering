@@ -43,3 +43,19 @@ def test_a_worktree_that_cannot_be_added_raises_the_typed_error(tmp_path, monkey
         with temporary_worktree("no-such-revision", "pe-test-"):
             pytest.fail("the body must not run")
     assert worktree_entries(repo) == 1 and list(scratch.iterdir()) == []  # the folder made first is not left
+
+
+def test_a_worktree_moved_by_hand_still_works_after_a_temporary_worktree(tmp_path, monkeypatch):
+    """Git marks a worktree moved by hand ``prunable`` while it still works: a ``git worktree prune`` would cut it off,
+    so the temporary worktree removes only its own record."""
+    repo = init_repo(tmp_path / "repo")
+    tip = commit(repo, {"a.txt": "one\n"}, "one")
+    git(repo, "worktree", "add", "-q", "--detach", str(tmp_path / "added"))
+    (tmp_path / "added").rename(tmp_path / "moved")
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    monkeypatch.chdir(repo)
+    with temporary_worktree(tip, "pe-test-"):
+        pass
+    assert git(tmp_path / "moved", "rev-parse", "HEAD").strip() == tip and worktree_entries(repo) == 2

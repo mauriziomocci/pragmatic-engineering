@@ -17,7 +17,8 @@ class WorktreeError(Exception):
 @contextmanager
 def temporary_worktree(revision: str, prefix: str) -> Iterator[str]:
     """A detached worktree of ``revision`` in the repository of the current folder, in a new folder whose name starts
-    with ``prefix``; it is removed on success and on every failure."""
+    with ``prefix``; it is removed on success and on every failure. No ``git worktree prune`` runs: git marks a worktree
+    moved by hand ``prunable`` while it still works, and a prune would cut it off from the repository."""
     try:
         folder = tempfile.mkdtemp(prefix=prefix)
     except OSError as error:
@@ -29,5 +30,4 @@ def temporary_worktree(revision: str, prefix: str) -> Iterator[str]:
         yield folder
     finally:
         run_git("worktree", "remove", "--force", folder)
-        run_git("worktree", "prune")
         shutil.rmtree(folder, ignore_errors=True)  # what is left when `worktree add` failed before it took over

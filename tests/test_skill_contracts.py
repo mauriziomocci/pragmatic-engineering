@@ -484,7 +484,7 @@ CONTRACTS: Dict[str, Contract] = {
             "own boxes and a conflict is the worker's, like any other;",
             "OWNED:", "TESTS:", "exits 1", "exits 3", "--remerge-diff", "--reviewed",
             "before the review and again after the PASS",
-            "inherits the environment", "env NAME=value", "git worktree prune", "write a path in it with `/`",
+            "inherits the environment", "env NAME=value", "write a path in it with `/`",
             "not in the integration",
             # the team: one line for each pair, numbers before, the caps with their source
             "one line for each pair that shares files or interfaces",

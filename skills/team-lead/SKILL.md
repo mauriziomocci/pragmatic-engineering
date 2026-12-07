@@ -64,7 +64,7 @@ Its docstring says what each argument is and what each check guards.
 
 Run it twice, before the review and again after the PASS. Before the review, exits 0 and 3 both send the delivery to `blunt-reviewer`, which reads each merge with `--remerge-diff`. After the PASS, with `--reviewed <the commit id of the tip the reviewer read>`, it must exit 0. A tip moved off the reviewed one exits 3 too, and an exit 3 then is reviewed before any merge.
 
-With `--red <command>` the tests of the delivery, alone, must fail on the integration tip and pass at the delivery tip. The script runs the delivery's own code in two temporary worktrees and `git worktree prune`. It inherits the environment of the session that runs it and enforces none of the brief's resources: set them through `env NAME=value <command>`; write a path in it with `/`.
+With `--red <command>` the tests of the delivery, alone, must fail on the integration tip and pass at the delivery tip. The script runs the delivery's own code in two temporary worktrees. It inherits the environment of the session that runs it and enforces none of the brief's resources: set them through `env NAME=value <command>`; write a path in it with `/`.
 
 The script does not check that the integration tip is an ancestor of the delivery; `git merge --ff-only` does.
 
