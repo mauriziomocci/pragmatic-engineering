@@ -134,7 +134,8 @@ def delivery(tmp_path):
 
 def point_git_file(worktree: Path, git_folder: Path) -> None:
     """Rewrite a worktree's ``.git`` file to lead to ``git_folder``, as a worker could. Git for Windows marks that
-    file hidden, and Windows refuses to open a hidden file for writing, so the file is removed first."""
+    file hidden, and Windows refuses to replace a hidden file, which ``write_text`` asks for (``CreateFile`` with
+    ``CREATE_ALWAYS`` fails with ``ERROR_ACCESS_DENIED``), so the file is removed first."""
     (worktree / ".git").unlink()
     (worktree / ".git").write_text("gitdir: %s\n" % git_folder.as_posix(), encoding="utf-8")
 
