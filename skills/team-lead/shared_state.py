@@ -43,11 +43,11 @@ The closed list of what may change between the record and a comparison:
 Everything else is compared, present or absent: each ref by name and symbolic target, its value from one ``git
 cat-file --batch-check``, a lookup (where the disk ignores case, a loose ``refs/heads/Main`` is what ``refs/heads/main``
 reads, while ``for-each-ref`` shows the packed value); each worktree's HEAD, branch and ``prunable``; every other file
-of the common folder, by its SHA-256 and its execute bits as they are, which decide whether git runs a hook, a symlink
-by its target and by the file it leads to, which git runs, anything else by its kind; the entries of ``config`` and of
-a new worktree's ``config.worktree`` by name and the SHA-256 of the value, so that no value is copied into the record
-(in the coordinator's ``.pe/``) or a message, though a value with little entropy can be guessed from its digest; the
-lines of ``info/exclude``; and, whole, each file git reads its configuration from, each target of ``include.path``,
+of the common folder, by its SHA-256 and its permission bits as they are, which decide whether git can run a hook, a
+symlink by its target and by the file it leads to, which git runs, anything else by its kind; the entries of ``config``
+and of a new worktree's ``config.worktree`` by name and the SHA-256 of the value, so that no value is copied into the
+record (in the coordinator's ``.pe/``) or a message, though a value with little entropy can be guessed from its digest;
+the lines of ``info/exclude``; and, whole, each file git reads its configuration from, each target of ``include.path``,
 ``includeIf.*.path``, ``core.excludesFile`` and ``core.attributesFile``, ``~/.gitconfig``, ``config``, ``ignore`` and
 ``attributes`` in ``$XDG_CONFIG_HOME/git/`` (``~/.config/git/`` without it), the system configuration file that ``git
 var GIT_CONFIG_SYSTEM`` names, and the hooks folder when it lies outside every worktree. No git call here starts a
@@ -57,13 +57,16 @@ It sees what a worker changed in a hurry or by accident, after the fact; not a w
 scripts, the plugin's hook or the coordinator's checkout. Outside it too: includes nested under a false ``includeIf``,
 which ``--show-origin`` does not list; the system attributes file and ``%(prefix)/`` paths; the environment and the
 ``-c`` of a command; what a worktree's own files configure (a hooks folder, ``.gitattributes``), which the review
-reads; and a relative ``core.excludesFile`` or ``core.attributesFile``, read here from the coordinator's root but by the
-worker's status from the worker's; a system configuration file absent or without an entry at ``start`` where git
-cannot name it (a git without ``GIT_CONFIG_SYSTEM`` in ``git var``); and a program that a compared hook calls in turn,
-which is compared only where it lies in a compared place. The global files are compared even where a setting or
-``GIT_CONFIG_GLOBAL`` puts others in their place, so a change to one that git does not read is an exit 4 too. A
-compared file that cannot be read stops the run with exit 2, not 4; and a printed line that holds a single quote does
-not pass as ``accept '<line>'``: the shell splits or mangles it, and nothing is recorded.
+reads; a relative ``core.excludesFile`` or ``core.attributesFile``, read here from the coordinator's root but by the
+worker's status from the worker's; a program that a compared hook calls in turn, which is compared only where it lies
+in a compared place. The global files are compared even where a setting or ``GIT_CONFIG_GLOBAL`` puts others in
+their place, so a change to one that git does not read is an exit 4 too; so is an integration that changes a file that
+a hook of the common folder links to, to accept; and a record written by an earlier version of this script differs on
+every compared file, which the closing step avoids by removing the record. A compared file that cannot be read stops
+the run with exit 2, not 4. A printed line that holds a single quote, passed as ``accept '<line>'``, is split by the
+shell, whose pieces ``accept`` refuses with exit 2, or joined into the line of another item (``a'b'c`` gives ``abc``),
+which ``accept`` records and the next comparison lists as a difference; with each ``'`` written as ``'\\''`` it passes
+whole.
 """
 import argparse
 import hashlib
@@ -280,8 +283,8 @@ def read_worktrees() -> Dict[Item, Tuple[Optional[str], Optional[str], bool]]:
 
 
 def file_value(path: str) -> Optional[str]:
-    """A regular file by the SHA-256 of its bytes and its execute bits, a symlink by its target and by the value of the
-    regular file it leads to, anything else by its kind; None when absent."""
+    """A regular file by the SHA-256 of its bytes and its permission bits, a symlink by its target and by the value of
+    the regular file it leads to, anything else by its kind; None when absent."""
     try:
         mode = os.lstat(path).st_mode
         if stat.S_ISLNK(mode):
@@ -294,18 +297,24 @@ def file_value(path: str) -> Optional[str]:
 
 
 def regular_value(path: str, mode: int) -> str:
-    """The bytes and the execute bits as they are: git runs a hook its caller may execute, which for the owner is the
-    owner bit alone, so one flag for the three would hide a ``chmod u+x``."""
-    return "%s exec %03o" % (file_digest(path), mode & 0o111)
+    """The bytes and the nine permission bits as they are: a script hook runs for a caller who may execute and read it,
+    which for the owner are the owner's bits alone, so one flag would hide a ``chmod u+x`` and the execute bits alone a
+    ``chmod g+r``; an owner who cannot read it stops the reader itself, with exit 2."""
+    return "%s mode %03o" % (file_digest(path), mode & 0o777)
 
 
 def behind_link(path: str) -> str:
     """What a symlink leads to, when that is a regular file: git runs that file, wherever it lies."""
     try:
         mode = os.stat(path).st_mode
-    except OSError:  # a dangling link, or a loop of links
+    except OSError:  # a dangling link, a loop of links, or a folder on the way that cannot be searched
         return ""
-    return " -> " + regular_value(path, mode) if stat.S_ISREG(mode) else ""
+    if not stat.S_ISREG(mode):
+        return ""
+    try:
+        return " -> " + regular_value(path, mode)
+    except FileNotFoundError:  # gone between the stat and the read: the link dangles now
+        return ""
 
 
 def file_digest(path: str) -> str:

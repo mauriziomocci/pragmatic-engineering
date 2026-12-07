@@ -1857,10 +1857,16 @@ GUIDED_SENTENCES = {
     ),
     "limits": (
         # the check of the shared state: after the fact, and another session's write is an exit 4 too
-        ("the system configuration file, when it is absent or without an entry at the start of the run and your "
-         "git's `git var` does not know `GIT_CONFIG_SYSTEM`",
-         "il file di configurazione di sistema, quando all'inizio della corsa manca o non ha voci e il `git var` "
-         "del tuo git non conosce `GIT_CONFIG_SYSTEM`"),
+        ("the system attributes file, `%(prefix)/` paths, the environment or the `-c` of a command, or a program "
+         "that a compared hook calls, unless it lies in a compared place. An integration that changes a file that a "
+         "hook of the common folder links to gives exit 4 at the next check, to accept, and a record left by an "
+         "earlier version of the plugin differs on every compared file: the closing of the run removes the record, "
+         "so a new run starts clean.",
+         "il file degli attributi di sistema, i percorsi `%(prefix)/`, l'ambiente o il `-c` di un comando, o un "
+         "programma che un hook confrontato chiama, a meno che stia in un posto confrontato. Un'integrazione che "
+         "cambia un file a cui rimanda un hook della cartella comune dà l'uscita 4 al controllo successivo, da "
+         "accettare, e una registrazione lasciata da una versione precedente del plugin differisce su ogni file "
+         "confrontato: la chiusura della corsa toglie la registrazione, così una corsa nuova parte pulita."),
         ("The worker's status does not look inside a submodule, so uncommitted changes in a submodule's checkout do "
          "not make the worktree unclean.",
          "Lo stato del worker non guarda dentro un sottomodulo, quindi le modifiche non ancora in un commit nel "
@@ -2281,14 +2287,14 @@ GUIDED_SENTENCES = {
          "worker and never again during the run (it refuses while the record is there, which the closing of the run "
          "removes), `team <branch>...` before launching a branch that the record lacks, `merged <sha>` after each "
          "integration, and `accept '<line>'...`, each a whole line that exit 4 printed and you accepted, quoted as "
-         "one argument.",
+         "one argument, with each `'` in it written as `'\\''`.",
          "`skills/team-lead/shared_state.py` tiene quella registrazione, in `.pe/shared-state.json` del checkout, "
          "ed esce con 0, o con 2 per un errore d'uso. Per eseguirlo a mano, dal checkout del repository: `python3 "
          "<la cartella di team-lead>/shared_state.py start --integration <ramo> --team <ramo>...` prima del primo "
          "worker e mai più durante la corsa (rifiuta finché la registrazione c'è, e la chiusura della corsa la "
          "toglie), `team <ramo>...` prima di lanciare un ramo che la registrazione non ha, `merged <sha>` dopo ogni "
          "integrazione e `accept '<riga>'...`, ciascuna una riga intera che l'uscita 4 ha stampato e che hai "
-         "accettato, tra virgolette come un solo argomento."),
+         "accettato, tra virgolette come un solo argomento, con ogni `'` scritto come `'\\''`."),
         # the record is one of the files of `.pe/`
         ("in the coordinator's checkout also `shared-state.json` (the record of the shared state)",
          "nel checkout del coordinatore anche `shared-state.json` (la registrazione dello stato condiviso)"),

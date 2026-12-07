@@ -897,6 +897,18 @@ def test_a_hook_that_links_to_a_file_outside_the_repository_exits_4_when_that_fi
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="a symlink needs a privilege on Windows")
+def test_a_hook_that_links_into_the_checkout_exits_4_after_an_integration_changes_its_target(tmp_path):
+    """The limit the docstring and the READMEs state, measured: ``merged`` moves refs, not the file behind a hook."""
+    def linked_into_the_checkout(repo: Path) -> None:
+        commit(repo, {"scripts/pre-push": "#!/bin/sh\n"}, "a hook kept in the repository")
+        (common(repo) / "hooks" / "pre-push").symlink_to(repo / "scripts" / "pre-push")
+
+    delivery = make_delivery(tmp_path, linked_into_the_checkout)
+    delivery.integrate({"scripts/pre-push": "#!/bin/sh\necho changed\n"})
+    assert [item[:2] for item in changed_items(delivery.run())] == [["file", "hooks/pre-push"]]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a symlink needs a privilege on Windows")
 def test_a_hook_symlink_pointed_elsewhere_exits_4(tmp_path):
     def linked_hook(repo: Path) -> None:
         hooks = common(repo) / "hooks"

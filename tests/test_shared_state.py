@@ -6,8 +6,10 @@ imported, and its reader runs in a repository made for each test, as the current
 """
 import json
 import os
+import shlex
 import shutil
 import socket
+import subprocess
 import sys
 from pathlib import Path
 
@@ -366,17 +368,62 @@ def test_the_system_configuration_file_is_read_present_or_absent(repo, tmp_path,
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="no executable bit on this file system")
-@pytest.mark.parametrize("before, after", [(0o644, 0o755), (0o654, 0o754), (0o645, 0o745)],
-                         ids=["no-bit", "group-bit-only", "other-bit-only"])
-def test_a_regular_file_is_read_with_its_execute_bits_as_they_are(repo, before, after):
-    """Git runs a hook its owner may execute: a group or other bit alone leaves it skipped, so one flag would hide the
-    owner bit that a later ``chmod u+x`` adds."""
+@pytest.mark.parametrize("before, after", [(0o644, 0o755), (0o654, 0o754), (0o645, 0o745), (0o744, 0o754),
+                                           (0o744, 0o745), (0o711, 0o751), (0o751, 0o755)],
+                         ids=["no-bit", "group-bit-only", "other-bit-only", "group-bit-added", "other-bit-added",
+                              "group-read-added", "other-read-added"])
+def test_a_regular_file_is_read_with_its_permission_bits_as_they_are(repo, before, after):
+    """A script hook runs for a caller who may execute and read it: the owner's bits for the owner, the group's or
+    the others' for anyone else, so every bit can decide, and the record holds all nine as they are."""
     hook = common(repo) / "hooks" / "post-checkout"
     hook.write_text("#!/bin/sh\n", encoding="utf-8")
-    hook.chmod(before)
-    idle = shared_state.observe().items[("file", "hooks/post-checkout")]
-    hook.chmod(after)
-    assert shared_state.observe().items[("file", "hooks/post-checkout")] != idle
+    digest = shared_state.file_digest(str(hook))
+    for mode in (before, after):
+        hook.chmod(mode)
+        assert shared_state.observe().items[("file", "hooks/post-checkout")] == "%s mode %03o" % (digest, mode)
+
+
+def linked_hook(repo: Path, target: Path, text: str = "#!/bin/sh\n") -> Path:
+    """``hooks/post-checkout`` as a link to ``target``, a regular file outside the repository."""
+    target.parent.mkdir(exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    (common(repo) / "hooks" / "post-checkout").symlink_to(target)
+    return target
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a symlink needs a privilege, and there is no executable bit")
+def test_a_hook_link_is_read_with_the_bytes_and_the_permission_bits_of_its_target(repo, tmp_path):
+    target = linked_hook(repo, tmp_path / "elsewhere" / "hook.sh")
+    digest = shared_state.file_digest(str(target))
+    for mode in (0o644, 0o744):
+        target.chmod(mode)
+        assert shared_state.observe().items[("file", "hooks/post-checkout")] == "symlink %s -> %s mode %03o" % (
+            target, digest, mode)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a symlink needs a privilege on Windows")
+def test_a_link_whose_target_goes_between_its_stat_and_its_read_is_a_dangling_link(repo, tmp_path, monkeypatch):
+    """The target is read twice, and a link that is still there must not read as absent."""
+    target = linked_hook(repo, tmp_path / "elsewhere" / "hook.sh")
+
+    def gone(path: str) -> str:
+        raise FileNotFoundError(path)
+
+    monkeypatch.setattr(shared_state, "file_digest", gone)
+    assert shared_state.file_value(str(common(repo) / "hooks" / "post-checkout")) == "symlink %s" % target
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script hook")
+def test_a_program_that_a_hook_calls_is_not_compared_where_nothing_else_compares_it(repo, tmp_path):
+    """The limit the docstring and the READMEs state, measured: only the hook itself is compared."""
+    program = tmp_path / "bin" / "lint.sh"
+    program.parent.mkdir()
+    program.write_text("#!/bin/sh\n", encoding="utf-8")
+    hook = common(repo) / "hooks" / "post-checkout"
+    hook.write_text("#!/bin/sh\nexec %s\n" % program.as_posix(), encoding="utf-8")
+    before = recorded()
+    program.write_text("#!/bin/sh\necho changed\n", encoding="utf-8")
+    assert changed(before, shared_state.observe(before)) == []
 
 
 def test_a_hooks_folder_outside_every_worktree_is_read_and_one_inside_is_not(repo, tmp_path):
@@ -393,6 +440,24 @@ def test_a_hooks_folder_outside_every_worktree_is_read_and_one_inside_is_not(rep
 
 def recorded() -> "shared_state.Record":
     return shared_state.started("main", ["w"], shared_state.observe(), frozenset())
+
+
+@pytest.mark.parametrize("at_start", [None, "[x]\n"], ids=["absent", "without-an-entry"])
+def test_a_system_file_that_git_cannot_name_is_compared_once_it_holds_an_entry(repo, tmp_path, monkeypatch, at_start):
+    """On a git whose ``git var`` cannot name it, the file reaches the record through ``git config --show-origin``,
+    which names it as soon as it holds an entry, the first time git reads anything from it."""
+    system = tmp_path / "system.cfg"
+    monkeypatch.delenv("GIT_CONFIG_NOSYSTEM")
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", str(system))
+    if at_start is not None:
+        system.write_text(at_start, encoding="utf-8")
+    real = shared_state.run_git
+    monkeypatch.setattr(shared_state, "run_git", lambda *args, **kwargs: subprocess.CompletedProcess(
+        args, 1, "", "") if args[:1] == ("var",) else real(*args, **kwargs))
+    before = recorded()
+    system.write_text("[filter \"spy\"]\n\tclean = cat\n", encoding="utf-8")
+    assert [(item[0], Path(item[1]).resolve()) for item in changed(before, shared_state.observe(before))] == [
+        ("file", system.resolve())]
 
 
 def test_a_submodules_git_folder_is_read_by_the_rules_of_a_git_folder(repo, tmp_path):
@@ -532,6 +597,32 @@ def test_start_refuses_to_read_again_over_a_record_of_the_run(repo):
     assert load(repo) == first
     (repo / ".pe" / "shared-state.json").unlink()
     assert run(repo, "start", "--integration", "main", "--team", "w1").returncode == 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a POSIX shell")
+def test_a_line_with_quotes_passes_whole_only_with_each_quote_written_as_the_shell_wants(repo):
+    """Measured with sh: inside single quotes, ``'b'`` closes and reopens them, so ``a'b'c`` becomes ``abc``, a line for
+    another item; each ``'`` written as ``'\\''`` keeps the line whole."""
+    assert run(repo, "start", "--integration", "main", "--team", "w1").returncode == 0
+    line = PRINTED + json.dumps({"item": ["ref", "refs/heads/a'b'c"], "recorded": None, "found": SHA})
+    script = shlex.join([sys.executable, str(SCRIPT), "accept"])
+    env = {**os.environ, "HOME": os.environ["HOME"]}
+    subprocess.run(["sh", "-c", "%s '%s'" % (script, line)], cwd=str(repo), env=env, check=True)
+    assert ref("a'b'c") not in load(repo).items and load(repo).items[ref("abc")] == SHA
+    whole = line.replace("'", "'\\''")
+    subprocess.run(["sh", "-c", "%s '%s'" % (script, whole)], cwd=str(repo), env=env, check=True)
+    assert load(repo).items[ref("a'b'c")] == SHA
+
+
+@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0, reason="no read bit here, or root reads anyway")
+def test_start_cannot_record_a_hook_its_owner_cannot_read_and_says_which(repo):
+    """Run as the hook's owner, as the coordinator is, the script cannot read a hook at 311: start stops with exit 2,
+    so a hook unreadable at start never enters a record from which a later ``chmod u+r`` would pass unseen."""
+    hook = common(repo) / "hooks" / "post-checkout"
+    hook.write_text("#!/bin/sh\n", encoding="utf-8")
+    hook.chmod(0o311)
+    usage_error(run(repo, "start", "--integration", "main", "--team", "w1"), "Permission denied")
+    assert "post-checkout" in run(repo, "start", "--integration", "main", "--team", "w1").stderr
 
 
 def test_a_record_that_cannot_be_written_exits_2_with_the_reason(repo):
