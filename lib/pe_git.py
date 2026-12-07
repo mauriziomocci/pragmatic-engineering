@@ -1,6 +1,6 @@
 """The one way the skill scripts and the shared code of ``lib/`` run git. The ``PreToolUse`` hook keeps its own
 call: it reads only the repository root, the tracked state of ``.pe`` and, for a worker's ``git switch``, the names
-of the refs, none of which ``git replace`` changes.
+of the refs, which it lists without reading any object, so ``git replace`` redirects none of these reads.
 
 ``--no-replace-objects`` is always on: ``git replace`` changes what git reads for a sha, and a script that decides on
 what a commit contains must read the commit itself. ``errors="surrogateescape"`` keeps the bytes of a path or a message

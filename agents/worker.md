@@ -34,7 +34,7 @@ You never push, never open a merge request and never merge your branch into anot
 
 Before you deliver, bring the integration tip into your branch with `git merge --no-autostash <integration tip>` and resolve every conflict yourself, in your own worktree: the coordinator never resolves one. This merge into your own branch is the only one you make. Then regenerate the generated files that the brief assigns you with the project's command, commit them, and run the tests of the touched area again, because a merge without conflicts can still turn a test red.
 
-A branch you already delivered is resumed on a new branch from its tip, `git switch -c <branch>-sync <tip>`, where `<tip>` is the id that `git rev-parse refs/heads/<branch>` prints, or `-sync2`, `-sync3` and on when that name is taken, followed by the merge above, so the resumption does not depend on the worktree of the first delivery, which may be gone.
+A branch you already delivered is resumed on a new branch from its tip, `git switch -c <branch>-sync <tip>`, or `-sync2`, `-sync3` and on when that name is taken, where `<tip>` is the id that `git rev-parse refs/heads/<last>` prints and `<last>` is the newest branch you delivered: `<branch>`, then `<branch>-sync`, `<branch>-sync2` and on, followed by the merge above, so the resumption does not depend on the worktree of the first delivery, which may be gone.
 
 ## What you write
 

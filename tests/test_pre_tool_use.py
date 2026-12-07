@@ -1175,6 +1175,7 @@ def test_worker_commands_inside_the_worktree_get_no_decision(worker_worktree, co
 
 WORKER_PLACEHOLDERS = {
     "<integration tip>": "a" * 40, "<integration branch>": "integration", "<branch>": "w1", "<tip>": "b" * 40,
+    "<last>": "w1-sync",
 }
 
 
@@ -1340,6 +1341,14 @@ def test_a_worker_switch_is_denied_when_git_gives_no_list_of_refs(worker_worktre
     assert reason and FORMS_REASON in reason
 
 
+def test_a_worker_switch_reads_a_ref_named_like_the_folder_of_the_remotes(worker_worktree):
+    """With no remote, git 2.54 lets refs/remotes itself be a ref: a name with no folder after it takes no name."""
+    main = worker_worktree.parent / "main"
+    sha = git(main, "rev-parse", "HEAD").strip()
+    git(main, "update-ref", "refs/remotes", sha)
+    assert hook.decide(bash_call("git switch -c w9 " + sha, worker_worktree)) is None
+
+
 def listed_subcommands(reason):
     """The subcommands that the list clause of the reason names, the text between the first ': ' and '; a <commit>'."""
     names = set()
@@ -1373,7 +1382,7 @@ GIT_FORMS_IN_USE = [
     "git diff --stat", "git show --format=%%H --stat %(sha)s", "git branch --show-current", "git switch -c w1 %(sha)s",
     "git switch -c w1 " + "b" * 64, "git switch -c w-sync2 %(sha)s", "git switch -c w1.fix_2 %(sha)s",
     "git merge --no-autostash %(sha)s", "git merge --no-autostash %(sha)s -m x", "git checkout -- a.py", "git",
-    "git -C . switch -c w2 %(sha)s", "git log --output-indicator-new=x -1",
+    "git -C . switch -c w2 %(sha)s", "git log --output-indicator-new=x -1", "git switch -c x %(sha)s",
 ]
 
 

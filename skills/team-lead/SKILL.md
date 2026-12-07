@@ -14,7 +14,7 @@ Use it only when all four conditions hold:
 - a test environment for each suite that runs at the same time: its own database, port and cache index;
 - no other session writes the repository during the run.
 
-Until then, no parallel work: design the plan with the user, then build it task by task here.
+Until then, design the plan with the user, then build it task by task here.
 
 ## The team
 
@@ -34,7 +34,7 @@ Before the first sub-agent launch, add `.claude/worktrees/`, where the host puts
 
 ## The brief
 
-The worker's prompt, fixed: integration tip, branch (new, ASCII, no `/`, not all hex), tasks with their red tests, test command, its own resources, its numbers and generated files, and the lines the delivery check reads:
+The worker's prompt, fixed: integration tip, branch (ASCII, no `/`, not all hex, not a branch, remote or branch folder in any case), tasks with their red tests, test command, its own resources, its numbers and generated files, and the lines the delivery check reads:
 
 - `OWNED: <glob>` names the files it may change and `TESTS: <glob>` its test files, for `--red`: one line per pattern, `*` crosses `/`.
 
@@ -42,7 +42,7 @@ Complete; above 6,000 characters the brief goes to a file. It holds no command n
 
 ## Orders and wake-ups
 
-Order only to a stopped session, with the whole brief, as after `clear_session` it restarts empty, and never `send_message`, which delivers a user turn: use `SendMessage`. Each order carries `notify_when_idle: true` and ends with an immediate action, "now do X and report"; a turn that leaves a suite running says "suite running in the background, report when it ends". A notification without a report gets an order at once. An unreachable session: `list_sessions` with `linked: true`, send again by id, after two rounds tell the user. Use `clear_session` between two packages (outside auto and bypass modes it asks the user a click, and fails on a session open on screen), otherwise a fresh session for each package. One line for each session (name, id, worktree, branch, role) and the record's path in the progress note of `continuity-note`, rebuilt from `list_sessions` and `git worktree list`.
+Order only to a stopped session, with the whole brief, as after `clear_session` it restarts empty, and never `send_message`, which delivers a user turn: use `SendMessage`. Each order carries `notify_when_idle: true` and ends with an immediate action, "now do X and report"; a turn that leaves a suite running says "suite running in the background, report when it ends". A notification without a report gets an order at once. An unreachable session: `list_sessions` with `linked: true`, send again by id, after two rounds tell the user. Use `clear_session` between two packages (outside auto and bypass modes it needs a click, and fails on a session open on screen), otherwise a fresh session for each package. One line for each session (name, id, worktree, branch, role) and the record's path in the progress note of `continuity-note`, rebuilt from `list_sessions` and `git worktree list`.
 
 ## A worker stuck on a permission
 
@@ -54,7 +54,7 @@ A worker declares a branch and its tip. Check it from your own checkout, never t
 
 `python3 <this skill's folder>/verify_delivery.py --integration <branch> --branch <branch> --tip <sha> --worktree <folder> --brief <file> [--reviewed <sha>] [--red <command>]`
 
-Its docstring says what each argument is and what each check guards.
+Its docstring explains each argument and check.
 
 - It exits 0: the delivery is accepted.
 - It exits 1, a refusal, with its reasons. The delivery goes back; nothing is reviewed.

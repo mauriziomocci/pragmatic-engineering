@@ -462,6 +462,8 @@ def _full_id(word: str) -> bool:
 
 
 def _any_words(words: List[str], root: Optional[str]) -> bool:
+    """status, rev-parse, add, rm and commit change only the worktree, its index and its current branch, whatever their
+    words."""
     return True
 
 
@@ -515,11 +517,12 @@ def _switch_is_ambiguous(branch: str, commit: str, root: Optional[str]) -> bool:
     found = _git(root, "for-each-ref", "--format=%(refname)") if root else None
     if not found or found.returncode != 0:
         return True
-    refs = [_folded(ref) for ref in output_lines(found.stdout)]
+    refs = [_folded(ref).split("/") for ref in output_lines(found.stdout)]
     # a new branch has no /, so the first part of a branch or remote is what it may meet: the whole name of main or
-    # origin, and the folder of feature/x, which a new Feature would take on such a disk
-    taken = {ref.split("/")[2] for ref in refs if ref.split("/")[1] in ("heads", "remotes")}
-    return _folded(branch) in taken or any(commit in ref.split("/") for ref in refs)
+    # origin, and the folder of feature/x, which a new Feature would take on such a disk; with no remote, git lets
+    # refs/remotes itself be a ref, which has no such part
+    taken = {ref[2] for ref in refs if len(ref) > 2 and ref[1] in ("heads", "remotes")}
+    return _folded(branch) in taken or any(commit in ref for ref in refs)
 
 
 def _git_problem(statement: "ShellStatement", cwd: Any, root: Optional[str]) -> Optional[str]:

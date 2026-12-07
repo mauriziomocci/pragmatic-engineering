@@ -747,6 +747,8 @@ def test_worker_body_states_its_contract():
         "`git merge --no-autostash <integration tip>`", "resolve every conflict yourself, in your own worktree",
         "regenerate the generated files that the brief assigns you with the project's command",
         "`git switch -c <branch>-sync <tip>`",
+        "where `<tip>` is the id that `git rev-parse refs/heads/<last>` prints and `<last>` is the newest branch you "
+        "delivered: `<branch>`, then `<branch>-sync`, `<branch>-sync2` and on",
     ):
         assert needed in parts["Keeping in step with the integration"], needed
     assert IGNORE_FIRST in body and ".pe/delivery.md" in body
@@ -2298,14 +2300,16 @@ GUIDED_SENTENCES = {
         ("`skills/team-lead/verify_delivery.py` checks the delivery of a worker against git and exits 0 when it is "
          "accepted, 1 when it is refused, 2 on a usage error, 3 when it holds something the reviewer has not read "
          "and 4 when what the worktrees share changed since the record; a branch of the team that the record does "
-         "not hold, `<branch>`, `<branch>-sync<n>` or `worktree-agent-*`, may appear, move and go. To run it by "
+         "not hold, `<branch>`, `<branch>-sync`, `<branch>-sync<n>` or `worktree-agent-*`, may appear, move and go. "
+         "To run it by "
          "hand: `python3 <the folder of "
          "team-lead>/verify_delivery.py --integration <branch> --branch <branch> --tip <sha> --worktree <folder> "
          "--brief <file> [--reviewed <sha>] [--red <command>]`, from the checkout of the repository.",
          "`skills/team-lead/verify_delivery.py` controlla con git la consegna di un worker ed esce con 0 se è "
          "accettata, con 1 se è rifiutata, con 2 per un errore d'uso, con 3 quando contiene qualcosa che il "
          "revisore non ha letto e con 4 quando ciò che i worktree condividono è cambiato dalla registrazione; un "
-         "ramo della squadra che la registrazione non tiene, `<ramo>`, `<ramo>-sync<n>` o `worktree-agent-*`, può "
+         "ramo della squadra che la registrazione non tiene, `<ramo>`, `<ramo>-sync`, `<ramo>-sync<n>` o "
+         "`worktree-agent-*`, può "
          "comparire, muoversi e sparire. Per "
          "eseguirlo a mano: `python3 <la cartella di team-lead>/verify_delivery.py --integration <ramo> --branch "
          "<ramo> --tip <sha> --worktree <cartella> --brief <file> [--reviewed <sha>] [--red <comando>]`, dal "
