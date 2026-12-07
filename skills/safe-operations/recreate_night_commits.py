@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Callable, List, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-from pe_git import run_git  # noqa: E402
+from pe_git import GitError, git, run_git  # noqa: E402
 from pe_worktree import WorktreeError, temporary_worktree  # noqa: E402  (the plugin's shared code, found from this file)
 
 WINDOW = re.compile(r"(\d\d)-(\d\d)")
@@ -69,13 +69,6 @@ def parse_window(value: str) -> Window:
     if not (0 <= start <= 23 and 0 <= end <= 23) or start == end:
         raise OfficeHoursError("office hours", "%r needs two different hours between 00 and 23" % value)
     return Window(start, end)
-
-
-def git(*args: str) -> str:
-    proc = run_git(*args)
-    if proc.returncode != 0:
-        raise Refusal("git", "`git %s` failed: %s" % (" ".join(args), proc.stderr.strip()))
-    return proc.stdout
 
 
 def git_succeeds(*args: str) -> bool:
@@ -194,8 +187,8 @@ def verify(recreation: Recreation) -> None:
     for name, passes in CHECKS:
         try:
             passed = passes(recreation)
-        except Refusal as refusal:
-            raise Refusal(name, "the check could not run: %s" % refusal.detail) from refusal
+        except GitError as error:
+            raise Refusal(name, "the check could not run: %s" % error) from error
         if not passed:
             raise Refusal(name, "the check failed after the rebase")
 
@@ -214,14 +207,18 @@ def require_work_tree() -> None:
 
 
 def recreate(base: str, now: datetime) -> str:
-    """Run every step in order and return the backup tag; the first failure raises ``Refusal``."""
-    require_work_tree()
-    window = office_window()
-    shas = commits_to_re_create(base)
-    require_hour_in_window(window, now)
-    require_unpublished(base, shas)
-    tip = git("rev-parse", "HEAD").strip()
-    tag = create_backup_tag(now, tip)
+    """Run every step in order and return the backup tag; the first failure raises ``Refusal``, and a git command
+    that fails is the refusal ``git``."""
+    try:
+        require_work_tree()
+        window = office_window()
+        shas = commits_to_re_create(base)
+        require_hour_in_window(window, now)
+        require_unpublished(base, shas)
+        tip = git("rev-parse", "HEAD").strip()
+        tag = create_backup_tag(now, tip)
+    except GitError as error:
+        raise Refusal("git", str(error)) from error
     try:
         with temporary_worktree(tag, "recreate-night-commits-") as folder:
             recreation = Recreation(base, tag, rebase(base, folder), window)
@@ -229,6 +226,8 @@ def recreate(base: str, now: datetime) -> str:
         move_branch(tip, recreation)
     except Refusal as refusal:  # the one home of the way back: whatever fails after the tag leaves the branch alone
         raise Refusal(refusal.check, refusal.detail, branch_is_unchanged(tag)) from refusal
+    except GitError as error:
+        raise Refusal("git", str(error), branch_is_unchanged(tag)) from error
     except WorktreeError as error:
         raise Refusal("worktree", str(error), branch_is_unchanged(tag)) from error
     return tag

@@ -15,6 +15,7 @@ from typing import Dict, Tuple
 
 import pytest
 
+from pe_git import GitError
 from support import REPO_ROOT, commit, git, init_repo, run_script
 
 SCRIPT = REPO_ROOT / "skills" / "safe-operations" / "recreate_night_commits.py"
@@ -395,7 +396,7 @@ def test_old_commits_come_back_with_the_time_of_the_moment_a_merge_included(nigh
 
 def test_a_made_up_failure_of_a_git_command_in_the_checks_is_named_by_the_check(night, monkeypatch):
     def broken(recreation):
-        raise night.Refusal("git", "`git log` failed: boom")
+        raise GitError("`git log` failed: boom")
 
     monkeypatch.setattr(night, "CHECKS", (("messages", broken),))
     with pytest.raises(night.Refusal) as refusal:
@@ -544,6 +545,24 @@ def test_a_branch_that_moved_while_the_script_ran_is_not_overwritten(night, tmp_
         night.recreate(base, datetime.now())
     assert refusal.value.check == "branch" and "moved" in str(refusal.value)
     assert git(repo, "log", "-1", "--format=%s").strip() == "meanwhile" and worktree_entries(repo) == 1
+
+
+def test_a_git_command_that_fails_after_the_tag_is_a_refusal_with_the_way_back(night, tmp_path, monkeypatch, capsys):
+    """Here the failing command is the one that reads the new tip after the rebase."""
+    repo, base = night_repo(tmp_path)
+    commit(repo, {"a.txt": "night\n"}, "night")
+    monkeypatch.chdir(repo)
+
+    def tip_unreadable(base, folder):
+        raise GitError("`git rev-parse HEAD` failed: boom")
+
+    monkeypatch.setattr(night, "rebase", tip_unreadable)
+    old_tip = head(repo)
+    assert night.main([base]) == 1
+    error = capsys.readouterr().err
+    assert "recreate_night_commits: git: `git rev-parse HEAD` failed: boom" in error
+    assert "git tag -d %s" % tags(repo) in error
+    assert head(repo) == old_tip and worktree_entries(repo) == 1
 
 
 def test_a_temporary_folder_that_cannot_be_made_still_tells_how_to_delete_the_tag(night, tmp_path, monkeypatch, capsys):

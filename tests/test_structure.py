@@ -1883,17 +1883,15 @@ GUIDED_SENTENCES = {
          "Un'altra sessione che scrive il repository durante una corsa della squadra dà l'uscita 4, e la corsa "
          "prosegue solo con ciò che accetti."),
         ("With `--red`, `verify_delivery.py` runs the command of the project, and so the code of the delivery, in two "
-         "temporary worktrees, one of the integration tip and one of the delivery tip, which it removes afterwards, "
-         "and it runs `git worktree prune`, which drops the records of every worktree of the repository whose folder "
-         "is gone. The command inherits the environment of the session that runs the script, and the script enforces "
+         "temporary worktrees, one of the integration tip and one of the delivery tip, which it removes afterwards. "
+         "The command inherits the environment of the session that runs the script, and the script enforces "
          "none of the resources of the brief: the coordinator sets them in the command, through "
          "`env NAME=value <command>` because no shell reads the command, or in the environment. The command is split "
          "with `shlex.split`, so a path in it is written with `/`: a backslash is an escape, and on Windows a path "
          "with backslashes is read wrongly.",
          "Con `--red`, `verify_delivery.py` esegue il comando del progetto, e quindi il codice della consegna, in due "
-         "worktree temporanei, uno della punta d'integrazione e uno della punta della consegna, che poi rimuove, ed "
-         "esegue `git worktree prune`, che cancella le registrazioni di ogni worktree del repository la cui "
-         "cartella non c'è più. Il comando eredita l'ambiente della sessione che esegue lo script, e lo script non "
+         "worktree temporanei, uno della punta d'integrazione e uno della punta della consegna, che poi rimuove. "
+         "Il comando eredita l'ambiente della sessione che esegue lo script, e lo script non "
          "impone nessuna delle risorse del brief: le imposta il coordinatore nel comando, con "
          "`env NOME=valore <comando>` perché nessuna shell legge il comando, o nell'ambiente. Il comando è diviso con "
          "`shlex.split`, quindi un percorso al suo interno si scrive con `/`: la barra rovesciata è un carattere di "
@@ -2723,12 +2721,28 @@ def test_the_guard_against_a_direct_git_call_sees_one():
     assert direct_git_calls("import subprocess\nsubprocess.run(['python3', 'x'])\nrun_git('status')\n") == []
 
 
-def test_only_lib_pe_git_starts_git_in_lib_and_the_skill_scripts():
-    """The runner pins ``--no-replace-objects``: a script that starts git itself reads what ``git replace`` says."""
+def defined_git_functions(source: str) -> List[int]:
+    """The lines of a function named ``git``: a runner of its own beside the shared one."""
+    return [node.lineno for node in ast.walk(ast.parse(source))
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "git"]
+
+
+def test_the_guard_against_a_git_function_of_its_own_sees_one():
+    assert defined_git_functions("import x\n\ndef git(*args):\n    return x.run(*args)\n") == [3]
+    assert defined_git_functions("from pe_git import git\n\ndef gitk():\n    return git('log')\n") == []
+
+
+def scripts_beside_pe_git() -> List[Path]:
+    """Every Python file of ``lib/`` and ``skills/`` except ``lib/pe_git.py``, which the listing must contain."""
     files = sorted(path for folder in ("lib", "skills") for path in (REPO_ROOT / folder).rglob("*.py"))
     assert REPO_ROOT / "lib" / "pe_git.py" in files
-    offenders = {
-        str(path.relative_to(REPO_ROOT)): direct_git_calls(path.read_text(encoding="utf-8"))
-        for path in files if path.name != "pe_git.py" or path.parent.name != "lib"
-    }
+    return [path for path in files if path != REPO_ROOT / "lib" / "pe_git.py"]
+
+
+@pytest.mark.parametrize("finder", [direct_git_calls, defined_git_functions], ids=lambda finder: finder.__name__)
+def test_only_lib_pe_git_runs_git_in_lib_and_the_skill_scripts(finder):
+    """The runner pins ``--no-replace-objects``: a script that starts git itself reads what ``git replace`` says.
+    A ``git()`` of its own is a copy of ``pe_git.git`` that drifts; three such copies were found before this guard."""
+    offenders = {str(path.relative_to(REPO_ROOT)): finder(path.read_text(encoding="utf-8"))
+                 for path in scripts_beside_pe_git()}
     assert {name: lines for name, lines in offenders.items() if lines} == {}

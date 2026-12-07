@@ -108,7 +108,7 @@ def test_a_new_worktree_on_a_branch_outside_the_team_is_listed(branch):
     assert changed(before, after) == [("worktree", "/new")]
 
 
-def test_a_recorded_worktree_that_moves_or_disappears_is_listed_unless_it_was_prunable():
+def test_a_recorded_worktree_that_moves_or_disappears_is_listed_but_a_prunable_one_may_disappear():
     before = record({("worktree", "/a"): worktree(), ("worktree", "/b"): worktree(),
                      ("worktree", "/c"): worktree(prunable=True)})
     after = now({("worktree", "/a"): worktree(head=OTHER_SHA)})
@@ -520,7 +520,9 @@ def usage_error(proc, mention: str) -> None:
     assert "shared_state:" in proc.stderr and mention in proc.stderr, proc.stderr
 
 
-def test_start_records_and_lists_the_worktrees_outside_the_team(repo, tmp_path):
+def test_start_records_and_lists_the_worktrees_outside_the_team_but_a_prunable_one(repo, tmp_path):
+    """Here the worktree loses its ``.git`` file, so git marks it ``prunable`` and no longer reaches the repository from
+    its folder: ``start`` does not list it, and the record keeps it for the comparison at delivery."""
     git(repo, "worktree", "add", "-q", "--detach", str(tmp_path / "loose"))
     git(repo, "worktree", "add", "-q", "-b", "other", str(tmp_path / "busy"))
     git(repo, "worktree", "add", "-q", "--detach", str(tmp_path / "gone"))
@@ -530,8 +532,10 @@ def test_start_records_and_lists_the_worktrees_outside_the_team(repo, tmp_path):
     lines = proc.stdout.splitlines()
     assert any(line.endswith("repo main") for line in lines) and any(line.endswith("busy other") for line in lines)
     assert any(line.endswith("loose detached") for line in lines)
-    assert any(line.endswith("gone detached prunable") for line in lines)
+    assert len(lines) == 3
     saved = load(repo)
+    by_name = {Path(key[1]).name: value for key, value in saved.items.items() if key[0] == "worktree"}
+    assert by_name["gone"][2] is True
     assert saved.integration == "main" and saved.team == {"w1", "w2"} and ref("other") in saved.items
     assert (repo / ".pe" / ".gitignore").read_text(encoding="utf-8") == "*\n"
     assert git(repo, "status", "--porcelain").strip() == ""
