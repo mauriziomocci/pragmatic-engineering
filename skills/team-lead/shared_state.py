@@ -10,8 +10,9 @@ python3 <this skill's folder>/shared_state.py accept <line>...
 The record is ``.pe/shared-state.json`` at the root of that checkout, outside the common folder of the repository
 (``git rev-parse --git-common-dir``), where both scripts find it. ``start`` is the one full read of a run: it refuses
 while a record is there, which only removing it ends, and lists the worktrees outside the team (branch or
-``detached``), but not a ``prunable`` one: the ``.git`` file its record names is gone, with its folder or not, so git
-no longer reaches the repository from there and nobody works in it. Every later record is derived from
+``detached``), but not a ``prunable`` one: git marks a worktree so when it is not locked and the ``.git`` file its
+record names is gone, with its folder or not. A worktree moved by hand meets that while it still works; a commit made
+there changes its HEAD in the list, so it shows at delivery. Every later record is derived from
 the one before and never read again, so nothing that changed since the last clean comparison is absorbed: ``team``
 adds team names before a launch; ``merged <sha>`` moves the integration branch, and the HEAD of the worktrees on it, to
 the commit just integrated (after ``--ff-only`` the accepted sha, after ``--no-ff`` ``git rev-parse HEAD`` right after

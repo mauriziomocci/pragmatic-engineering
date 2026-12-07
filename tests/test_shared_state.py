@@ -521,8 +521,8 @@ def usage_error(proc, mention: str) -> None:
 
 
 def test_start_records_and_lists_the_worktrees_outside_the_team_but_a_prunable_one(repo, tmp_path):
-    """A ``prunable`` worktree has lost its ``.git`` file, here with its folder still there, so git no longer reaches
-    the repository from it: it is no candidate for an active worktree, and the record keeps it for the comparison."""
+    """Here the worktree loses its ``.git`` file, so git marks it ``prunable`` and no longer reaches the repository from
+    its folder: ``start`` does not list it, and the record keeps it for the comparison at delivery."""
     git(repo, "worktree", "add", "-q", "--detach", str(tmp_path / "loose"))
     git(repo, "worktree", "add", "-q", "-b", "other", str(tmp_path / "busy"))
     git(repo, "worktree", "add", "-q", "--detach", str(tmp_path / "gone"))
