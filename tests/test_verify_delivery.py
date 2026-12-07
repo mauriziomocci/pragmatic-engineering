@@ -132,6 +132,13 @@ def delivery(tmp_path):
     return make_delivery(tmp_path)
 
 
+def point_git_file(worktree: Path, git_folder: Path) -> None:
+    """Rewrite a worktree's ``.git`` file to lead to ``git_folder``, as a worker could. Git for Windows marks that
+    file hidden, and Windows refuses to open a hidden file for writing, so the file is removed first."""
+    (worktree / ".git").unlink()
+    (worktree / ".git").write_text("gitdir: %s\n" % git_folder.as_posix(), encoding="utf-8")
+
+
 def listed(proc) -> List[str]:
     """The lines of the changes that an exit 4 printed, each as ``accept`` receives it once the shell has read it."""
     return [one_word(line) for line in proc.stderr.splitlines() if line.startswith(shlex.quote(PRINTED)[:-1])]
@@ -972,7 +979,7 @@ def test_a_worker_git_folder_outside_the_worktrees_folder_exits_1_and_runs_nothi
     git(tmp_path, "config", "--file", (elsewhere / "config.worktree").as_posix(), "filter.spy.clean", command)
     (delivery.worktree / ".gitattributes").write_text("* filter=spy\n", encoding="utf-8")
     os.utime(str(delivery.worktree / "src/a/a.py"), (1_000_000_000, 1_000_000_000))
-    (delivery.worktree / ".git").write_text("gitdir: %s\n" % elsewhere.as_posix(), encoding="utf-8")
+    point_git_file(delivery.worktree, elsewhere)
     refused(delivery.run(replace={"--tip": tip}), "the worktree's .git leads to")
     assert calls(counter) == 0
 
@@ -987,7 +994,7 @@ def test_a_worker_git_folder_whose_path_holds_a_line_break_is_refused_with_its_r
     elsewhere = tmp_path / name
     shutil.copytree(str(common(delivery.repo) / "worktrees" / "worker"), str(elsewhere))
     (elsewhere / "commondir").write_text(common(delivery.repo).as_posix() + "\n", encoding="utf-8")
-    (delivery.worktree / ".git").write_text("gitdir: %s\n" % elsewhere.as_posix(), encoding="utf-8")
+    point_git_file(delivery.worktree, elsewhere)
     refused(delivery.run(replace={"--tip": tip}), "the worktree's .git leads to")
 
 
@@ -1007,7 +1014,7 @@ def test_a_worker_git_that_leads_to_another_repository_exits_1_and_runs_nothing_
     command, counter = spy(tmp_path)
     git(other, "config", "filter.spy.clean", command)
     (other / ".git" / "info" / "attributes").write_text("* filter=spy\n", encoding="utf-8")
-    (delivery.worktree / ".git").write_text("gitdir: %s\n" % (other / ".git").as_posix(), encoding="utf-8")
+    point_git_file(delivery.worktree, other / ".git")
     refused(delivery.run(replace={"--tip": tip}), "the worktree's .git leads to")
     assert calls(counter) == 0
 
