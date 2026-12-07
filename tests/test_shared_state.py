@@ -569,7 +569,7 @@ def test_merged_records_the_new_integration_tip(repo):
 def test_accept_records_the_printed_item(repo):
     assert run(repo, "start", "--integration", "main", "--team", "w1").returncode == 0
     line = PRINTED + json.dumps({"item": ["ref", "refs/tags/v1"], "recorded": None, "found": SHA})
-    assert run(repo, "accept", line).returncode == 0  # the whole line, one argument, as exit 4 printed it
+    assert run(repo, "accept", line).returncode == 0  # one argument, as the shell gives the quoted line
     assert load(repo).items[("ref", "refs/tags/v1")] == SHA
     usage_error(run(repo, "accept", "refs/tags/v1"), "is not a line that exit 4 of verify_delivery.py printed")
 
@@ -596,6 +596,17 @@ def test_start_refuses_to_read_again_over_a_record_of_the_run(repo):
     assert load(repo) == first
     (repo / ".pe" / "shared-state.json").unlink()
     assert run(repo, "start", "--integration", "main", "--team", "w1").returncode == 0
+
+
+@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0, reason="no read bit here, or root reads anyway")
+def test_start_cannot_record_a_hook_its_owner_cannot_read_and_says_which(repo):
+    """Run as the hook's owner, as the coordinator is, the script cannot read a hook at 311: start stops with exit 2,
+    so a hook unreadable at start never enters a record from which a later ``chmod u+r`` would pass unseen."""
+    hook = common(repo) / "hooks" / "post-checkout"
+    hook.write_text("#!/bin/sh\n", encoding="utf-8")
+    hook.chmod(0o311)
+    usage_error(run(repo, "start", "--integration", "main", "--team", "w1"), "Permission denied")
+    assert "post-checkout" in run(repo, "start", "--integration", "main", "--team", "w1").stderr
 
 
 def test_a_record_that_cannot_be_written_exits_2_with_the_reason(repo):

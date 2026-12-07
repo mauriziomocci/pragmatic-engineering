@@ -134,7 +134,13 @@ def delivery(tmp_path):
 
 def listed(proc) -> List[str]:
     """The lines of the changes that an exit 4 printed, each as ``accept`` receives it once the shell has read it."""
-    return [shlex.split(line)[0] for line in proc.stderr.splitlines() if line.startswith(shlex.quote(PRINTED)[:-1])]
+    return [one_word(line) for line in proc.stderr.splitlines() if line.startswith(shlex.quote(PRINTED)[:-1])]
+
+
+def one_word(line: str) -> str:
+    """A printed change must be one shell word: the coordinator passes it as printed, as one argument."""
+    [word] = shlex.split(line)
+    return word
 
 
 def printed(line: str) -> dict:

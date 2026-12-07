@@ -85,7 +85,7 @@ RECORD = Path(".pe") / "shared-state.json"
 NO_RECORD = "no record at %s: `shared_state.py start` begins a new run; in a run, stop and go to the user"
 RUN_OPEN = ("a record exists at %s: `start` again would absorb every change since the first; never run it again in a "
             "run, and remove the record only to begin a new one")
-PRINTED = "verify_delivery: shared state changed: "  # how exit 4 prints a change, and what accept takes back
+PRINTED = "verify_delivery: shared state changed: "  # a change before exit 4 quotes it; accept takes it back
 HOST_BRANCH = "worktree-agent-"
 SYNC = "(?:-sync[0-9]*)?"
 VOLATILE = ("objects/", "refs/", "packed-refs", "reftable/", "logs/", "info/refs", "index", "HEAD", "ORIG_HEAD",
@@ -130,7 +130,7 @@ class Difference:
     found: Any  # None: absent now
 
     def line(self) -> str:
-        """The one line that exit 4 prints and that ``accept`` takes back, whole."""
+        """The one line of a change before exit 4 quotes it for the shell, which ``accept`` takes back, whole."""
         return PRINTED + json.dumps({"item": list(self.item), "recorded": self.recorded, "found": self.found})
 
 
