@@ -462,8 +462,9 @@ def _full_id(word: str) -> bool:
 
 
 def _any_words(words: List[str], root: Optional[str]) -> bool:
-    """status, rev-parse, add, rm and commit change only the worktree, its index and its current branch, whatever their
-    words."""
+    """status, rev-parse, add, rm and commit write, whatever their words, only the worktree, its index, its current
+    branch and the object store that all worktrees share; what they start, such as git hooks and git maintenance run
+    --auto, is a known limit in the READMEs."""
     return True
 
 

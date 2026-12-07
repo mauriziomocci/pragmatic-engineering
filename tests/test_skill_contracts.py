@@ -479,7 +479,7 @@ CONTRACTS: Dict[str, Contract] = {
         ),
         phrases=(
             "an approved plan",
-            "branch (ASCII, no `/`, not all hex, not a branch, remote or branch folder in any case)",
+            "branch (ASCII, no `/`, not all hex, not a branch, remote or branch folder in any letter case)",
             "at least two disjoint file areas",
             "a test environment for each suite",
             # the one file every worker edits: each ticks only its own boxes, and its conflicts are the worker's
