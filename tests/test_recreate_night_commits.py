@@ -7,7 +7,6 @@ that both dates of every commit come back inside the window.
 """
 import importlib.util
 import subprocess
-import sys
 import tempfile
 import time
 from datetime import datetime, timedelta
@@ -16,11 +15,10 @@ from typing import Dict, Tuple
 
 import pytest
 
+from pe_git import GitError
 from support import REPO_ROOT, commit, git, init_repo, run_script
 
 SCRIPT = REPO_ROOT / "skills" / "safe-operations" / "recreate_night_commits.py"
-sys.path.insert(0, str(REPO_ROOT / "lib"))
-from pe_git import GitError  # noqa: E402  (the error of the shared runner the script imports)
 
 
 @pytest.fixture

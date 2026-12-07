@@ -2741,7 +2741,7 @@ def scripts_beside_pe_git() -> List[Path]:
     return [path for path in files if path != REPO_ROOT / "lib" / "pe_git.py"]
 
 
-@pytest.mark.parametrize("finder", [direct_git_calls, defined_git_functions])
+@pytest.mark.parametrize("finder", [direct_git_calls, defined_git_functions], ids=lambda finder: finder.__name__)
 def test_only_lib_pe_git_runs_git_in_lib_and_the_skill_scripts(finder):
     """The runner pins ``--no-replace-objects``: a script that starts git itself reads what ``git replace`` says.
     A ``git()`` of its own is a copy of ``pe_git.git`` that drifts; three such copies were found before this guard."""
