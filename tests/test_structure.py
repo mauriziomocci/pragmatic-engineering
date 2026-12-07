@@ -2723,12 +2723,28 @@ def test_the_guard_against_a_direct_git_call_sees_one():
     assert direct_git_calls("import subprocess\nsubprocess.run(['python3', 'x'])\nrun_git('status')\n") == []
 
 
-def test_only_lib_pe_git_starts_git_in_lib_and_the_skill_scripts():
-    """The runner pins ``--no-replace-objects``: a script that starts git itself reads what ``git replace`` says."""
+def defined_git_functions(source: str) -> List[int]:
+    """The lines of a function named ``git``: a runner of its own beside the shared one."""
+    return [node.lineno for node in ast.walk(ast.parse(source))
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "git"]
+
+
+def test_the_guard_against_a_git_function_of_its_own_sees_one():
+    assert defined_git_functions("import x\n\ndef git(*args):\n    return x.run(*args)\n") == [3]
+    assert defined_git_functions("from pe_git import git\n\ndef gitk():\n    return git('log')\n") == []
+
+
+def scripts_beside_pe_git() -> List[Path]:
+    """Every Python file of ``lib/`` and ``skills/`` except ``lib/pe_git.py``, which the listing must contain."""
     files = sorted(path for folder in ("lib", "skills") for path in (REPO_ROOT / folder).rglob("*.py"))
     assert REPO_ROOT / "lib" / "pe_git.py" in files
-    offenders = {
-        str(path.relative_to(REPO_ROOT)): direct_git_calls(path.read_text(encoding="utf-8"))
-        for path in files if path.name != "pe_git.py" or path.parent.name != "lib"
-    }
+    return [path for path in files if path != REPO_ROOT / "lib" / "pe_git.py"]
+
+
+@pytest.mark.parametrize("finder", [direct_git_calls, defined_git_functions])
+def test_only_lib_pe_git_runs_git_in_lib_and_the_skill_scripts(finder):
+    """The runner pins ``--no-replace-objects``: a script that starts git itself reads what ``git replace`` says.
+    A ``git()`` of its own is a copy of ``pe_git.git`` that drifts; three such copies were found before this guard."""
+    offenders = {str(path.relative_to(REPO_ROOT)): finder(path.read_text(encoding="utf-8"))
+                 for path in scripts_beside_pe_git()}
     assert {name: lines for name, lines in offenders.items() if lines} == {}
