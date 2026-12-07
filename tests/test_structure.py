@@ -733,6 +733,7 @@ def test_worker_body_states_its_contract():
     parts = sections(body)
     assert list(parts) == WORKER_SECTIONS
     assert "`git switch -c <branch> <integration tip>`" in worker_step(body, 1)
+    assert "`<integration tip>` is a full commit id" in worker_step(body, 1)
     # the hook reads a worker's commands only in a plain grammar, where a heredoc or $( ... ) has no place
     for needed in ("`git commit -F .pe/commit-message.txt`", "with the Write tool", "never with a heredoc"):
         assert needed in parts["How you work"], needed
@@ -743,9 +744,9 @@ def test_worker_body_states_its_contract():
     ):
         assert needed in body, needed
     for needed in (
-        "`git merge <integration tip>`", "resolve every conflict yourself, in your own worktree",
+        "`git merge --no-autostash <integration tip>`", "resolve every conflict yourself, in your own worktree",
         "regenerate the generated files that the brief assigns you with the project's command",
-        "`git switch -C <branch>-sync <tip>`",
+        "`git switch -c <branch>-sync <tip>`",
     ):
         assert needed in parts["Keeping in step with the integration"], needed
     assert IGNORE_FIRST in body and ".pe/delivery.md" in body
@@ -788,7 +789,7 @@ def test_worker_first_step_gives_way_to_the_resumption_of_a_delivered_branch():
     """A worker sent back to fix its delivery sits on its delivered tip, never on the integration tip: step 1 hands it
     to the section that resumes a delivered branch instead of stopping it."""
     _, body = parse_frontmatter(WORKER.read_text(encoding="utf-8"))
-    (resumption,) = [title for title, text in sections(body).items() if "`git switch -C <branch>-sync <tip>`" in text]
+    (resumption,) = [title for title, text in sections(body).items() if "`git switch -c <branch>-sync <tip>`" in text]
     # bound to the branch the brief names: a session cleared after another package still sits on that one's branch
     assert 'If you already delivered the branch the brief names, skip this step and resume it as "%s" says;' % (
         resumption
@@ -1858,6 +1859,8 @@ GUIDED_SENTENCES = {
          "ancora stato provato."),
     ),
     "limits": (
+        ('These forms are a first line: what they, or a way past them, change in what the worktrees share is seen only afterwards, by the delivery check of `team-lead` (`shared_state.py`), and only for what that check compares.',
+         'Queste forme sono una prima linea: ciò che esse, o una via che le aggira, cambiano in ciò che i worktree condividono si vede solo dopo, con il controllo alla consegna di `team-lead` (`shared_state.py`), e solo per ciò che quel controllo confronta.'),
         # the check of the shared state: after the fact, and another session's write is an exit 4 too
         ("the system attributes file, `%(prefix)/` paths, the environment or the `-c` of a command, or a program "
          "that a compared hook calls, unless it lies in a compared place. An integration that changes a file that a "
@@ -1909,46 +1912,8 @@ GUIDED_SENTENCES = {
          "dichiarano. Claude Code "
          "legge `onFailure` dalla versione 2.1.295; nelle versioni precedenti un hook fallito lascia comunque "
          "passare la chiamata."),
-        ("The check covers the plugin-scoped name `pragmatic-engineering:blunt-reviewer`. Three live runs with Claude "
-         "Code 2.1.318 showed the launch denial, the reviewer's own reads and writes left alone, and that Claude Code "
-         "does not resolve the bare name `blunt-reviewer` to the plugin agent; in a later live run the hook denied, "
-         "inside the reviewer, a `git diff --stat` that its definition does not list, and the review went on with "
-         "the forms it lists. It costs about 30 to 33 ms on every Agent call, for every user, and about 45 to 46 ms "
-         "on a Write inside the reviewer, which pays one git subprocess. Since the worker boundary the hook also "
-         "starts on every Edit and NotebookEdit of every user, and these calls pay that start, about as much as a "
-         "Write: the median of 50 runs of the hook on a Write of the main session was about 29 to 31 ms before the "
-         "worker boundary and is about 31 to 34 ms with it, and on a Bash call of the main session it was about 30 "
-         "to 31 ms before the hook read a worker's commands and is about 29 to 34 ms after, because a session "
-         "without workers asks git nothing. The worker agent pays one git subprocess more, to find its root: a "
-         "Write of it measured about 45 to 48 ms, and a Bash call about 45 to 48 ms, which includes loading the "
-         "shell reader of `lib/pe_guard`; a call that finds `.pe/worker` in its working directory or in a folder "
-         "above it pays two, the root and whether git tracks anything under `.pe`, and in a worker session a Write "
-         "measured about 57 to 65 ms and a Bash call about 56 to 58 ms. All these costs come from one measurement "
-         "session, three rounds of 50 runs each with the versions interleaved, on the maintainer's macOS machine "
-         "with a load average of about 7 to 8 from other work. A lone `cd`, `chdir` or `pushd` of a worker, and a "
-         "git command of a worker with `-C`, each pays one git subprocess more, the root of the folder it names, and "
-         "that cost is not measured.",
-         "Il controllo copre il nome con il prefisso del plugin `pragmatic-engineering:blunt-reviewer`. Tre "
-         "esecuzioni dal vivo con Claude Code 2.1.318 hanno mostrato il rifiuto al lancio, le letture e scritture "
-         "del revisore stesso lasciate passare, e che Claude Code non risolve il nome senza prefisso `blunt-reviewer` "
-         "nell'agente del plugin; in un'esecuzione dal vivo successiva l'hook ha rifiutato, dentro il revisore, un "
-         "`git diff --stat` che la sua definizione non elenca, e la revisione è andata avanti con le forme che "
-         "elenca. Costa circa da 30 a 33 ms a ogni chiamata Agent, per ogni utente, e circa da 45 a 46 ms a un Write "
-         "dentro il revisore, che paga un sottoprocesso git. Dal confine del worker l'hook parte anche a ogni Edit e "
-         "NotebookEdit di ogni utente, e queste chiamate pagano quella partenza, circa quanto un Write: la mediana "
-         "di 50 esecuzioni dell'hook su un Write della sessione principale era di circa 29-31 ms prima del confine "
-         "del worker ed è di circa 31-34 ms con esso, e su una chiamata Bash della sessione principale era di circa "
-         "30-31 ms prima che l'hook leggesse i comandi di un worker ed è di circa 29-34 ms dopo, perché una "
-         "sessione senza worker non chiede nulla a git. L'agente worker paga un sottoprocesso git in più, per "
-         "trovare la sua radice: un suo Write ha misurato circa 45-48 ms, e una sua chiamata Bash circa 45-48 ms, "
-         "compreso il caricamento del lettore della shell di `lib/pe_guard`; una chiamata che trova `.pe/worker` "
-         "nella sua cartella di lavoro o in una cartella sopra di essa ne paga due, la radice e se git traccia "
-         "qualcosa sotto `.pe`, e in una sessione worker un Write ha misurato circa 57-65 ms e una chiamata Bash "
-         "circa 56-58 ms. Tutti questi costi vengono da una sola sessione di misura, tre giri da 50 esecuzioni "
-         "ciascuno con le versioni alternate, sulla macchina macOS del manutentore, con un carico medio di circa 7-8 "
-         "dovuto ad altro lavoro. Un `cd`, un `chdir` o un `pushd` da solo di un worker, e un comando git di un "
-         "worker con `-C`, pagano ciascuno un sottoprocesso git in più, la radice della cartella che nominano, e quel "
-         "costo non è misurato."),
+        ("The check covers the plugin-scoped name `pragmatic-engineering:blunt-reviewer`. Three live runs with Claude Code 2.1.318 showed the launch denial, the reviewer's own reads and writes left alone, and that Claude Code does not resolve the bare name `blunt-reviewer` to the plugin agent; in a later live run the hook denied, inside the reviewer, a `git diff --stat` that its definition does not list, and the review went on with the forms it lists. It costs about 30 to 33 ms on every Agent call, for every user, and about 45 to 46 ms on a Write inside the reviewer, which pays one git subprocess. Since the worker boundary the hook also starts on every Edit and NotebookEdit of every user, and these calls pay that start, about as much as a Write: the median of 50 runs of the hook on a Write of the main session was about 29 to 31 ms before the worker boundary and is about 31 to 34 ms with it, and on a Bash call of the main session it was about 30 to 31 ms before the hook read a worker's commands and is about 29 to 34 ms after, because a session without workers asks git nothing. The worker agent pays one git subprocess more, to find its root: a Write of it measured about 45 to 48 ms, and a Bash call about 45 to 48 ms, which includes loading the shell reader of `lib/pe_guard`; a call that finds `.pe/worker` in its working directory or in a folder above it pays two, the root and whether git tracks anything under `.pe`, and in a worker session a Write measured about 57 to 65 ms and a Bash call about 56 to 58 ms. All these costs come from one measurement session, three rounds of 50 runs each with the versions interleaved, on the maintainer's macOS machine with a load average of about 7 to 8 from other work. A lone `cd`, `chdir` or `pushd` of a worker, and a git command of a worker with `-C`, each pays one git subprocess more, the root of the folder it names, and a `git switch` of a worker one more, the list of refs, which alone took a median of 11 ms over 30 runs on 45 refs; in the hook neither cost is measured.",
+         "Il controllo copre il nome con il prefisso del plugin `pragmatic-engineering:blunt-reviewer`. Tre esecuzioni dal vivo con Claude Code 2.1.318 hanno mostrato il rifiuto al lancio, le letture e scritture del revisore stesso lasciate passare, e che Claude Code non risolve il nome senza prefisso `blunt-reviewer` nell'agente del plugin; in un'esecuzione dal vivo successiva l'hook ha rifiutato, dentro il revisore, un `git diff --stat` che la sua definizione non elenca, e la revisione è andata avanti con le forme che elenca. Costa circa da 30 a 33 ms a ogni chiamata Agent, per ogni utente, e circa da 45 a 46 ms a un Write dentro il revisore, che paga un sottoprocesso git. Dal confine del worker l'hook parte anche a ogni Edit e NotebookEdit di ogni utente, e queste chiamate pagano quella partenza, circa quanto un Write: la mediana di 50 esecuzioni dell'hook su un Write della sessione principale era di circa 29-31 ms prima del confine del worker ed è di circa 31-34 ms con esso, e su una chiamata Bash della sessione principale era di circa 30-31 ms prima che l'hook leggesse i comandi di un worker ed è di circa 29-34 ms dopo, perché una sessione senza worker non chiede nulla a git. L'agente worker paga un sottoprocesso git in più, per trovare la sua radice: un suo Write ha misurato circa 45-48 ms, e una sua chiamata Bash circa 45-48 ms, compreso il caricamento del lettore della shell di `lib/pe_guard`; una chiamata che trova `.pe/worker` nella sua cartella di lavoro o in una cartella sopra di essa ne paga due, la radice e se git traccia qualcosa sotto `.pe`, e in una sessione worker un Write ha misurato circa 57-65 ms e una chiamata Bash circa 56-58 ms. Tutti questi costi vengono da una sola sessione di misura, tre giri da 50 esecuzioni ciascuno con le versioni alternate, sulla macchina macOS del manutentore, con un carico medio di circa 7-8 dovuto ad altro lavoro. Un `cd`, un `chdir` o un `pushd` da solo di un worker, e un comando git di un worker con `-C`, pagano ciascuno un sottoprocesso git in più, la radice della cartella che nominano, e un `git switch` di un worker uno in più, l'elenco dei ref, che da solo ha impiegato 11 ms di mediana su 30 corse con 45 ref; nell'hook nessuno dei due costi è misurato."),
         # the worker boundary: what it holds and what is not proven
         ("The worker boundary of the `PreToolUse` hook is proven live only in part. In the live run of 6 November "
          "2026, launched with `claude -p`, with two `worker` sub-agents started with `isolation: worktree`, Claude "
@@ -2085,45 +2050,8 @@ GUIDED_SENTENCES = {
          "is denied.",
          "Passano anche `env -i <comando>` e `env -u NOME <comando>`, ma dopo un'opzione di `env` una parola "
          "`NOME=valore` è negata."),
-        ("It denies `rm`, `rmdir`, `unlink` and `find ... -delete` on a path that does not lie below the worktree "
-         "root, so the root itself is denied too, that names a `.git` in any of its parts, compared as for the file "
-         "writes, or that the shell would still expand, because it starts with `~` or "
-         "holds a glob (`*`, `?`, `[`), and a `find ... -delete` with `-files0-from`, which reads its start paths from "
-         "a file; a `cd`, zsh's `chdir` or a `pushd` to anything but one folder inside the worktree, spelled out in "
-         "the same way, not `-`, `+N` or `-N`, and of the worktree's own repository, not of a submodule or a nested "
-         "worktree, because the shell keeps that folder for the next call and from there the hook would no longer find "
-         "the worktree, and a `popd` with any word; a git command with a glob in any of its words, which the shell "
-         "could turn into another subcommand or option, a git command with any option before its subcommand other "
-         "than a single `-C` followed by one folder inside the worktree and of its own repository, such as "
-         "`--git-dir`, `--work-tree`, `-c`, "
-         "`--config-env`, `--shallow-file` or `--no-pager`, because git gives some options the next word as their "
-         "value, so the hook would read another subcommand than the one git runs, or with a variable that `env` sets "
-         "for it; and, because all "
-         "the worktrees share what they change, `git stash`, `git worktree remove` and `prune`, `git fetch`, `git "
-         "pull` and `git push`, `git update-ref`, a `git config` that does more than read, and a `git branch` or `git "
-         "tag` that deletes, moves or forces one. A worker never needs a fetch or a pull, and even a plain `git fetch "
-         "origin` can prune or overwrite tags and branches through the repository's configuration "
-         "(`fetch.pruneTags`, `remote.<name>.fetch`).",
-         "Nega `rm`, `rmdir`, `unlink` e `find ... -delete` su un percorso che non sta sotto la radice del worktree, "
-         "quindi anche sulla radice stessa, che nomina un `.git` in una qualsiasi delle sue parti, confrontato come "
-         "per le scritture di file, o che la shell espanderebbe ancora, perché comincia con `~` o contiene un "
-         "carattere jolly (`*`, `?`, `[`), e un `find ... -delete` con `-files0-from`, che legge da un file i suoi "
-         "percorsi di partenza; un `cd`, il `chdir` di zsh o un `pushd` verso qualunque cosa che non sia una sola "
-         "cartella dentro il worktree, scritta per esteso allo stesso modo, che non sia `-`, `+N` o `-N` e che sia del "
-         "repository stesso del worktree, non di un submodule o di un worktree annidato, perché la shell tiene quella "
-         "cartella per la chiamata dopo e da lì l'hook non troverebbe più il worktree, e un `popd` con una parola "
-         "qualsiasi; un comando git con un carattere jolly in una qualsiasi delle sue parole, che la shell potrebbe "
-         "trasformare in un altro sottocomando o in un'altra opzione, un comando git con un'opzione qualsiasi prima "
-         "del suo sottocomando diversa da un solo `-C` seguito da una cartella dentro il worktree e del suo stesso "
-         "repository, come `--git-dir`, "
-         "`--work-tree`, `-c`, `--config-env`, `--shallow-file` o `--no-pager`, perché git dà ad alcune opzioni la "
-         "parola dopo come valore, e così l'hook leggerebbe un sottocomando diverso da quello che git esegue, o con "
-         "una variabile che `env` gli imposta; e, "
-         "perché tutti i worktree condividono ciò che cambiano, `git stash`, `git worktree remove` e `prune`, `git "
-         "fetch`, `git pull` e `git push`, `git update-ref`, un `git config` che non si limita a leggere, e un `git "
-         "branch` o un `git tag` che cancella, sposta o forza un ramo o un tag. Un worker non ha mai bisogno di un "
-         "fetch o di un pull, e anche un semplice `git fetch origin` può cancellare o sovrascrivere tag e rami "
-         "attraverso la configurazione del repository (`fetch.pruneTags`, `remote.<nome>.fetch`)."),
+        ("It denies `rm`, `rmdir`, `unlink` and `find ... -delete` on a path that does not lie below the worktree root, so the root itself is denied too, that names a `.git` in any of its parts, compared as for the file writes, or that the shell would still expand, because it starts with `~` or holds a glob (`*`, `?`, `[`), and a `find ... -delete` with `-files0-from`, which reads its start paths from a file; a `cd`, zsh's `chdir` or a `pushd` to anything but one folder inside the worktree, spelled out in the same way, not `-`, `+N` or `-N`, and of the worktree's own repository, not of a submodule or a nested worktree, because the shell keeps that folder for the next call and from there the hook would no longer find the worktree, and a `popd` with any word; a git command with a glob in any of its words, which the shell could turn into another subcommand or option, a git command with any option before its subcommand other than a single `-C` followed by one folder inside the worktree and of its own repository, such as `--git-dir`, `--work-tree`, `-c`, `--config-env`, `--shallow-file` or `--no-pager`, because git gives some options the next word as their value, so the hook would read another subcommand than the one git runs, or with a variable that `env` sets for it; and every git command outside the forms of these twelve subcommands: `git status`, `git rev-parse`, `git add`, `git rm` and `git commit` in any form; `git log`, `git diff` and `git show` without `--output`; `git branch --show-current`; `git switch -c <branch> <commit>`; `git merge --no-autostash <commit>`, with `-m <message>` after it or not; and `git checkout -- <path>...`. A `<commit>` is a full commit id, and for `git switch` no ref may bear it as its name; a `<branch>` is a new name in printable ASCII without a space or `/`, not four or more hexadecimal digits, and not the name of a branch or of a remote in any letter case or Unicode normalization, because a disk that ignores letter case, as APFS does by default, also folds Unicode normalization, and the check folds both: on such a disk a new `Main` beside a packed `main` is what every checkout then reads as `main`. These forms are a first line: what they, or a way past them, change in what the worktrees share is seen only afterwards, by the delivery check of `team-lead` (`shared_state.py`), and only for what that check compares.",
+         "Nega `rm`, `rmdir`, `unlink` e `find ... -delete` su un percorso che non sta sotto la radice del worktree, quindi anche sulla radice stessa, che nomina un `.git` in una qualsiasi delle sue parti, confrontato come per le scritture di file, o che la shell espanderebbe ancora, perché comincia con `~` o contiene un carattere jolly (`*`, `?`, `[`), e un `find ... -delete` con `-files0-from`, che legge da un file i suoi percorsi di partenza; un `cd`, il `chdir` di zsh o un `pushd` verso qualunque cosa che non sia una sola cartella dentro il worktree, scritta per esteso allo stesso modo, che non sia `-`, `+N` o `-N` e che sia del repository stesso del worktree, non di un submodule o di un worktree annidato, perché la shell tiene quella cartella per la chiamata dopo e da lì l'hook non troverebbe più il worktree, e un `popd` con una parola qualsiasi; un comando git con un carattere jolly in una qualsiasi delle sue parole, che la shell potrebbe trasformare in un altro sottocomando o in un'altra opzione, un comando git con un'opzione qualsiasi prima del suo sottocomando diversa da un solo `-C` seguito da una cartella dentro il worktree e del suo stesso repository, come `--git-dir`, `--work-tree`, `-c`, `--config-env`, `--shallow-file` o `--no-pager`, perché git dà ad alcune opzioni la parola dopo come valore, e così l'hook leggerebbe un sottocomando diverso da quello che git esegue, o con una variabile che `env` gli imposta; e ogni comando git fuori dalle forme di questi dodici sottocomandi: `git status`, `git rev-parse`, `git add`, `git rm` e `git commit` in ogni forma; `git log`, `git diff` e `git show` senza `--output`; `git branch --show-current`; `git switch -c <ramo> <commit>`; `git merge --no-autostash <commit>`, con `-m <messaggio>` dopo o senza; e `git checkout -- <percorso>...`. Un `<commit>` è un id di commit intero, e per `git switch` nessun ref può portarlo come nome; un `<ramo>` è un nome nuovo in ASCII stampabile, senza spazi né `/`, non fatto di quattro o più cifre esadecimali, e diverso dal nome di un ramo o di un remoto in qualsiasi combinazione di maiuscole o normalizzazione Unicode, perché un disco che ignora le maiuscole, come APFS di serie, piega anche la normalizzazione Unicode, e il controllo le piega entrambe: su un disco così un `Main` nuovo accanto a un `main` compresso è ciò che ogni checkout legge poi come `main`. Queste forme sono una prima linea: ciò che esse, o una via che le aggira, cambiano in ciò che i worktree condividono si vede solo dopo, con il controllo alla consegna di `team-lead` (`shared_state.py`), e solo per ciò che quel controllo confronta."),
         ("Every path is read from the call's working directory, which is why a `cd`, `chdir`, `pushd` or `popd` passes "
          "only alone, as the whole command (a statement made only of redirections does not count), and `cd docs; cd "
          "..` is denied too. The options of a command are read as getopt reads them: they end at `--` or at the first "
@@ -2134,41 +2062,8 @@ GUIDED_SENTENCES = {
          "conta), e anche `cd docs; cd ..` è negato. Le opzioni di un comando si leggono come le legge getopt: "
          "finiscono a `--` o alla prima parola che non è un'opzione, e ogni parola dopo è un percorso che viene "
          "controllato; di `find`, anche la parola dopo ogni `-f` è controllata come percorso."),
-        ("Everything else stays open, because the check reads only those nine command words, and of git only the "
-         "options before the subcommand and those nine subcommands: any other command that writes or deletes, such as "
-         "`mv`, `cp`, `ln`, `tee`, `python3` or `make`; any other git subcommand that changes what the worktrees "
-         "share, such as `git switch -C` and `git checkout -B`, which the worker's own resumption uses, `git worktree "
-         "add` and `move`, `git symbolic-ref`, `git reflog` and `git remote`; a command that another program runs, "
-         "such as `sh -c`, `bash -c`, `source`, `xargs`, `find -exec`, `nice`, `timeout` or a script; a builtin that "
-         "reads a word as arithmetic, and so runs a `$( ... )` written in single quotes inside it, such as `let`, `[[ "
-         "... -eq ... ]]`, `[ ... -eq ... ]`, `unset`, `shift`, `exit`, `printf -v` and `read`, in bash and in zsh; a "
-         "command word that an alias or a function defined before the call stands for; a variable that `env` sets "
-         "for a command other than git, such as `PATH`, which chooses the program that a command word runs; a "
-         "variable or a shell option "
-         "set before the call, such as `CDPATH` for `cd`, `GIT_DIR` for git, or zsh's `extended_glob` and "
-         "`cdable_vars` from the shell configuration; and the targets of redirections. Inside its worktree a worker "
-         "can still delete `.pe/worker`, and so turn off the hold of its own session. `mv`, `cp`, `ln` and a "
-         "redirection, open as said above, can still move or replace a `.git`. The root of a worker agent is read "
-         "from git at each call, so such a change moves the root that its next calls are held to, and a worker "
-         "session whose new root carries no `.pe/worker` is no longer held.",
-         "Tutto il resto resta aperto, perché il controllo legge solo quelle nove parole di comando, e di git solo le "
-         "opzioni prima del sottocomando e quei nove sottocomandi: ogni altro comando che scrive o cancella, come "
-         "`mv`, `cp`, `ln`, `tee`, `python3` o `make`; ogni altro sottocomando di git che cambia ciò che i worktree "
-         "condividono, come `git switch -C` e `git checkout -B`, che la ripresa del worker stesso usa, `git worktree "
-         "add` e `move`, `git symbolic-ref`, `git reflog` e `git remote`; un comando che un altro programma esegue, "
-         "come `sh -c`, `bash -c`, `source`, `xargs`, `find -exec`, `nice`, `timeout` o uno script; un comando interno "
-         "della shell che legge una parola come aritmetica, e così esegue un `$( ... )` scritto fra apici singoli al "
-         "suo interno, come `let`, `[[ ... -eq ... ]]`, `[ ... -eq ... ]`, `unset`, `shift`, `exit`, `printf -v` e "
-         "`read`, in bash e in zsh; una parola di comando al posto della quale sta un alias o una funzione definiti "
-         "prima della chiamata; una variabile che `env` imposta per un comando diverso da git, come `PATH`, che "
-         "sceglie il programma che una parola di comando esegue; una variabile o un'opzione della shell impostate "
-         "prima della chiamata, come `CDPATH` "
-         "per `cd`, `GIT_DIR` per git, o `extended_glob` e `cdable_vars` di zsh dalla configurazione della shell; e i "
-         "bersagli delle redirezioni. Dentro il suo worktree un worker può ancora cancellare `.pe/worker`, e spegnere "
-         "così il vincolo della propria sessione. `mv`, `cp`, `ln` e una redirezione, aperti come detto sopra, "
-         "possono ancora spostare o sostituire un `.git`. La radice di un agente worker si legge da git a ogni "
-         "chiamata, quindi un cambiamento così sposta la radice a cui sono vincolate le sue chiamate successive, e una "
-         "sessione worker la cui nuova radice non porta `.pe/worker` non è più vincolata."),
+        ("Everything else stays open, because the check reads only those nine command words, and of git only the words of the command line: any other command that writes or deletes, such as `mv`, `cp`, `ln`, `tee`, `python3` or `make`; what the permitted git forms start, such as the project's git hooks at `git commit`, `git merge`, `git switch -c` and `git checkout --`, its filters and merge drivers, the fsmonitor hook, textconv and external diff programs that `git status`, `git diff` and `git show` can start, and the `git maintenance run --auto` that `git commit` and `git merge` start, which can pack refs and prune objects that all the worktrees share; git's own programs called by their path, such as `git-update-ref` in the folder that `git --exec-path` prints; a command that another program runs, such as `sh -c`, `bash -c`, `source`, `xargs`, `find -exec`, `nice`, `timeout` or a script, git included (`nice git tag v1` is not read); a builtin that reads a word as arithmetic, and so runs a `$( ... )` written in single quotes inside it, such as `let`, `[[ ... -eq ... ]]`, `[ ... -eq ... ]`, `unset`, `shift`, `exit`, `printf -v` and `read`, in bash and in zsh; a command word that an alias or a function defined before the call stands for; a variable that `env` sets for a command other than git, such as `PATH`, which chooses the program that a command word runs; a variable or a shell option set before the call, such as `CDPATH` for `cd`, `GIT_DIR` for git, or zsh's `extended_glob` and `cdable_vars` from the shell configuration; and the targets of redirections. Inside its worktree a worker can still delete `.pe/worker`, or stage it with `git add -f`, and so turn off the hold of its own session. `mv`, `cp`, `ln` and a redirection, open as said above, can still move or replace a `.git`. The root of a worker agent is read from git at each call, so such a change moves the root that its next calls are held to, and a worker session whose new root carries no `.pe/worker` is no longer held.",
+         "Tutto il resto resta aperto, perché il controllo legge solo quelle nove parole di comando, e di git solo le parole della riga di comando: ogni altro comando che scrive o cancella, come `mv`, `cp`, `ln`, `tee`, `python3` o `make`; ciò che le forme git permesse avviano, come gli hook git del progetto a `git commit`, `git merge`, `git switch -c` e `git checkout --`, i suoi filtri e driver di merge, l'hook fsmonitor, i programmi textconv e di diff esterno che `git status`, `git diff` e `git show` possono avviare, e il `git maintenance run --auto` che `git commit` e `git merge` avviano, che può compattare i ref e potare oggetti che tutti i worktree condividono; i programmi di git chiamati per percorso, come `git-update-ref` nella cartella che `git --exec-path` stampa; un comando che un altro programma esegue, come `sh -c`, `bash -c`, `source`, `xargs`, `find -exec`, `nice`, `timeout` o uno script, git compreso (`nice git tag v1` non viene letto); un comando interno della shell che legge una parola come aritmetica, e così esegue un `$( ... )` scritto fra apici singoli al suo interno, come `let`, `[[ ... -eq ... ]]`, `[ ... -eq ... ]`, `unset`, `shift`, `exit`, `printf -v` e `read`, in bash e in zsh; una parola di comando al posto della quale sta un alias o una funzione definiti prima della chiamata; una variabile che `env` imposta per un comando diverso da git, come `PATH`, che sceglie il programma che una parola di comando esegue; una variabile o un'opzione della shell impostate prima della chiamata, come `CDPATH` per `cd`, `GIT_DIR` per git, o `extended_glob` e `cdable_vars` di zsh dalla configurazione della shell; e i bersagli delle redirezioni. Dentro il suo worktree un worker può ancora cancellare `.pe/worker`, o metterlo nell'indice con `git add -f`, e spegnere così il vincolo della propria sessione. `mv`, `cp`, `ln` e una redirezione, aperti come detto sopra, possono ancora spostare o sostituire un `.git`. La radice di un agente worker si legge da git a ogni chiamata, quindi un cambiamento così sposta la radice a cui sono vincolate le sue chiamate successive, e una sessione worker la cui nuova radice non porta `.pe/worker` non è più vincolata."),
         ("(<https://code.claude.com/docs/en/sub-agents#what-loads-at-startup>). Claude Code documents another "
          "route, a `SubagentStart` hook that adds the rules as context, and the plugin does not take it: it would "
          "add about 9,500 characters to each of the most frequent subagents.",
@@ -2310,23 +2205,8 @@ GUIDED_SENTENCES = {
          "`PreToolUse`, registrato in `hooks/hooks.json` con il matcher `Agent|Bash|Write|Edit|NotebookEdit` come "
          "`python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/pre_tool_use.py\"`, con un timeout di 10 secondi e "
          "`\"onFailure\": \"continue\"`."),
-        ("the file writes of a worker outside its worktree or on a `.git`, every Bash command of a worker outside the "
-         "plain grammar that Known limits describes, and, in that grammar, a statement whose `rm`, `rmdir`, `unlink` "
-         "or `find -delete` reaches outside the worktree or names a `.git`, a `cd`, `chdir` or `pushd` to anything "
-         "but one folder inside the worktree and of its own repository, a `popd` with any word, any of those four "
-         "that is not the whole command, a git command that holds a glob, has any option before its subcommand other "
-         "than a single `-C` with one folder inside the worktree and of its own repository, or a variable that `env` "
-         "sets for it, and a git command that changes what all the worktrees share, each with its reason; Known "
-         "limits lists what it does not read.",
-         "fuori dalla sua definizione, le scritture di file di un worker fuori dal suo worktree o su un `.git`, ogni "
-         "comando Bash di un worker fuori dalla grammatica semplice che i limiti noti descrivono e, dentro quella "
-         "grammatica, un'istruzione il cui `rm`, `rmdir`, `unlink` o `find -delete` esce dal worktree o nomina un "
-         "`.git`, un `cd`, un `chdir` o un `pushd` verso qualunque cosa che non sia una sola cartella dentro il "
-         "worktree e del suo stesso repository, un `popd` con una parola qualsiasi, ciascuno di quei quattro che non "
-         "sia l'intero comando, un comando git che contiene un carattere jolly, ha prima del suo sottocomando "
-         "un'opzione diversa da un solo `-C` con una cartella dentro il worktree e del suo stesso repository, o una "
-         "variabile che `env` gli imposta, e un comando git che cambia ciò che tutti i worktree condividono, "
-         "ciascuna con il suo motivo; i limiti noti elencano ciò che non legge."),
+        ('the file writes of a worker outside its worktree or on a `.git`, every Bash command of a worker outside the plain grammar that Known limits describes, and, in that grammar, a statement whose `rm`, `rmdir`, `unlink` or `find -delete` reaches outside the worktree or names a `.git`, a `cd`, `chdir` or `pushd` to anything but one folder inside the worktree and of its own repository, a `popd` with any word, any of those four that is not the whole command, a git command that holds a glob, has any option before its subcommand other than a single `-C` with one folder inside the worktree and of its own repository, or a variable that `env` sets for it, and a git command outside the forms that Known limits lists, each with its reason; Known limits lists what it does not read.',
+         "fuori dalla sua definizione, le scritture di file di un worker fuori dal suo worktree o su un `.git`, ogni comando Bash di un worker fuori dalla grammatica semplice che i limiti noti descrivono e, dentro quella grammatica, un'istruzione il cui `rm`, `rmdir`, `unlink` o `find -delete` esce dal worktree o nomina un `.git`, un `cd`, un `chdir` o un `pushd` verso qualunque cosa che non sia una sola cartella dentro il worktree e del suo stesso repository, un `popd` con una parola qualsiasi, ciascuno di quei quattro che non sia l'intero comando, un comando git che contiene un carattere jolly, ha prima del suo sottocomando un'opzione diversa da un solo `-C` con una cartella dentro il worktree e del suo stesso repository, o una variabile che `env` gli imposta, e un comando git fuori dalle forme che i limiti noti elencano, ciascuna con il suo motivo; i limiti noti elencano ciò che non legge."),
         ("`skills/safe-operations/recreate_night_commits.py` re-creates, inside the office hours, the commits made "
          "outside them and never pushed, and leaves a `night-backup-<YYYYMMDD-HHMMSS>` tag in the repository.",
          "`skills/safe-operations/recreate_night_commits.py` ricrea, dentro l'orario d'ufficio, i commit fatti fuori "
@@ -2393,6 +2273,7 @@ def test_readmes_state_the_guided_configuration_in_both_languages(section):
 # The words the limits sentence uses for the sizes of the hook's tables, in English and in Italian.
 COUNT_WORDS = {
     7: ("seven", "sette"), 8: ("eight", "otto"), 9: ("nine", "nove"), 10: ("ten", "dieci"), 11: ("eleven", "undici"),
+    12: ("twelve", "dodici"),
 }
 
 
@@ -2406,12 +2287,12 @@ def test_readmes_count_the_explained_parts_that_end_with_a_guarantee_line():
 def test_readmes_count_the_command_words_and_git_subcommands_of_the_worker_check():
     """The counts in prose follow _COMMAND_CHECKS and _SHARED_STATE, so a new row of either cannot leave them stale."""
     commands = COUNT_WORDS[len(pre_tool_use._COMMAND_CHECKS)]
-    subcommands = COUNT_WORDS[len(pre_tool_use._SHARED_STATE)]
+    subcommands = COUNT_WORDS[len(pre_tool_use._WORKER_GIT_FORMS)]
     english, italian = pages("limits")
     assert "only those %s command words" % commands[0] in english
-    assert "and those %s subcommands" % subcommands[0] in english
+    assert "the forms of these %s subcommands" % subcommands[0] in english
     assert "solo quelle %s parole di comando" % commands[1] in italian
-    assert "e quei %s sottocomandi" % subcommands[1] in italian
+    assert "le forme di questi %s sottocomandi" % subcommands[1] in italian
 
 
 # What the live runs of team-lead on 6 and 7 November 2026 proved, in the status line, in the explanation of

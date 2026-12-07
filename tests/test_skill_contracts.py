@@ -478,7 +478,7 @@ CONTRACTS: Dict[str, Contract] = {
             "Closing",
         ),
         phrases=(
-            "an approved plan", "at least two disjoint file areas", "a test environment for each suite",
+            "an approved plan", "branch (ASCII, no `/`)", "at least two disjoint file areas", "a test environment for each suite",
             # the one file every worker edits: each ticks only its own boxes, and its conflicts are the worker's
             "so that no two workers edit the same file, except the shared task file, where each worker ticks only its "
             "own boxes and a conflict is the worker's, like any other;",

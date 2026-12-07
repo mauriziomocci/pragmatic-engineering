@@ -34,7 +34,7 @@ Before the first sub-agent launch, add `.claude/worktrees/`, where the host puts
 
 ## The brief
 
-The worker's prompt, fixed: integration tip, branch, tasks with their red tests, test command, its own resources, its numbers and generated files, and the lines the delivery check reads:
+The worker's prompt, fixed: integration tip, branch (ASCII, no `/`), tasks with their red tests, test command, its own resources, its numbers and generated files, and the lines the delivery check reads:
 
 - `OWNED: <glob>` names the files it may change and `TESTS: <glob>` its test files, for `--red`: one line per pattern, `*` crosses `/`.
 
