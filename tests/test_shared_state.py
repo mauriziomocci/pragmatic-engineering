@@ -520,7 +520,8 @@ def usage_error(proc, mention: str) -> None:
     assert "shared_state:" in proc.stderr and mention in proc.stderr, proc.stderr
 
 
-def test_start_records_and_lists_the_worktrees_outside_the_team(repo, tmp_path):
+def test_start_records_and_lists_the_worktrees_outside_the_team_but_a_prunable_one(repo, tmp_path):
+    """A ``prunable`` worktree has no folder, so nobody works in it: it is no candidate for an active worktree."""
     git(repo, "worktree", "add", "-q", "--detach", str(tmp_path / "loose"))
     git(repo, "worktree", "add", "-q", "-b", "other", str(tmp_path / "busy"))
     git(repo, "worktree", "add", "-q", "--detach", str(tmp_path / "gone"))
@@ -530,7 +531,7 @@ def test_start_records_and_lists_the_worktrees_outside_the_team(repo, tmp_path):
     lines = proc.stdout.splitlines()
     assert any(line.endswith("repo main") for line in lines) and any(line.endswith("busy other") for line in lines)
     assert any(line.endswith("loose detached") for line in lines)
-    assert any(line.endswith("gone detached prunable") for line in lines)
+    assert len(lines) == 3 and not any("gone" in line for line in lines)
     saved = load(repo)
     assert saved.integration == "main" and saved.team == {"w1", "w2"} and ref("other") in saved.items
     assert (repo / ".pe" / ".gitignore").read_text(encoding="utf-8") == "*\n"

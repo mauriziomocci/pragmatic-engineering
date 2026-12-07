@@ -9,8 +9,8 @@ python3 <this skill's folder>/shared_state.py accept <line>...
 
 The record is ``.pe/shared-state.json`` at the root of that checkout, outside the common folder of the repository
 (``git rev-parse --git-common-dir``), where both scripts find it. ``start`` is the one full read of a run: it refuses
-while a record is there, which only removing it ends, and lists the worktrees outside the team (branch, ``detached``,
-``prunable``). Every later record is derived from
+while a record is there, which only removing it ends, and lists the worktrees outside the team (branch or
+``detached``), but not a ``prunable`` one: its folder is gone, so nobody works in it. Every later record is derived from
 the one before and never read again, so nothing that changed since the last clean comparison is absorbed: ``team``
 adds team names before a launch; ``merged <sha>`` moves the integration branch, and the HEAD of the worktrees on it, to
 the commit just integrated (after ``--ff-only`` the accepted sha, after ``--no-ff`` ``git rev-parse HEAD`` right after
@@ -533,9 +533,10 @@ def start(args: argparse.Namespace) -> None:
     now = observe()
     record = started(args.integration, args.team, now, copied_entries(common_dir(), now.admin_folders))
     save(record, path)
-    worktrees = sorted((item[1], value) for item, value in record.items.items() if item[0] == "worktree")
-    for folder, (_, branch, prunable) in worktrees:
-        print("%s %s%s" % (folder, branch[len(HEADS):] if branch else "detached", " prunable" if prunable else ""))
+    worktrees = sorted((item[1], value[1]) for item, value in record.items.items()
+                       if item[0] == "worktree" and not value[2])
+    for folder, branch in worktrees:
+        print("%s %s" % (folder, branch[len(HEADS):] if branch else "detached"))
 
 
 DERIVED: Dict[str, Callable[[Record, argparse.Namespace], Record]] = {
